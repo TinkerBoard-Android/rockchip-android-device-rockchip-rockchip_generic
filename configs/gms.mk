@@ -1,0 +1,36 @@
+BUILD_WITH_GOOGLE_MARKET ?= true
+BUILD_WITH_GOOGLE_MARKET_ALL ?= false
+BUILD_WITH_GOOGLE_GMS_EXPRESS ?= true
+BUILD_WITH_EEA ?= false
+BUILD_WITH_EEA_TYPE ?= v2_type4c
+
+ifeq ($(strip $(BUILD_WITH_GOOGLE_MARKET)), true)
+
+PRODUCT_MADA_CLIENT_ID := android-rockchip
+$(warning Please set client id with your own MADA ID! now is $(PRODUCT_MADA_CLIENT_ID))
+
+PRODUCT_SELECTED_GMS_VAR := gms
+PRODUCT_SELECTED_MAINLINE_VAR := mainline_modules
+
+ifeq ($(strip $(BUILD_WITH_GO_OPT)), true)
+    # 2G A Go
+    PRODUCT_SELECTED_GMS_VAR := $(PRODUCT_SELECTED_GMS_VAR)_go_2gb
+    # Mainline partner build config - low RAM
+    PRODUCT_SELECTED_MAINLINE_VAR := $(PRODUCT_SELECTED_MAINLINE_VAR)_low_ram
+    MAINLINE_COMPRESS_APEX_ALL := false
+endif
+
+ifeq ($(strip $(BUILD_WITH_EEA)), true)
+    BUILD_WITH_GOOGLE_MARKET_ALL := true
+    PRODUCT_SELECTED_GMS_VAR := $(PRODUCT_SELECTED_GMS_VAR)_eea_$(BUILD_WITH_EEA_TYPE)
+endif
+
+ifneq ($(strip $(BUILD_WITH_GOOGLE_MARKET_ALL)), true)
+    PRODUCT_SELECTED_GMS_VAR := $(PRODUCT_SELECTED_GMS_VAR)-mandatory
+endif # BUILD_WITH_GOOGLE_MARKET_ALL
+
+ifeq ($(DEVICE_IS_64BIT_ONLY), true)
+    PRODUCT_SELECTED_GMS_VAR := $(PRODUCT_SELECTED_GMS_VAR)_64bit_only
+endif
+
+endif

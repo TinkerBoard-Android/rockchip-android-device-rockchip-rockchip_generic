@@ -1,4 +1,4 @@
-include device/rockchip/rockchip_generic/modules/DynamicPartitions.mk
+include device/rockchip/rockchip_generic/configs/DynamicPartitions.mk
 
 # Add VNDK support for GRF Vendor API Freeze A14
 PRODUCT_EXTRA_VNDK_VERSIONS := 34

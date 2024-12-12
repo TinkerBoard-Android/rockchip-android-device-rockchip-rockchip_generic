@@ -9,10 +9,9 @@ $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/audio.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/charger.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/debug.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/fs.mk)
-#$(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/gms.mk)
+$(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/gms.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/graphics.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/optimize.mk)
-$(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/rockchip_apps.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/rootdir.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/vab.mk)
 
@@ -20,12 +19,11 @@ PRODUCT_AAPT_CONFIG := normal large xlarge mdpi hdpi tvdpi xhdpi xxhdpi
 PRODUCT_AAPT_PREF_CONFIG :=
 PRODUCT_AAPT_PREBUILT_DPI :=
 
-DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(ROCKCHIP_GENERIC_MODULE_PATH)/manifests/frameworks_compatibility_matrix.xml
-
+# TODO add this to product
 PRODUCT_PACKAGES += \
     RockchipPinnerService
 
-# Filesystem management tools
+# Filesystem management tools, to build vendor_boot
 PRODUCT_PACKAGES += \
 	linker.vendor_ramdisk \
 	tune2fs.vendor_ramdisk \
@@ -93,6 +91,7 @@ PRODUCT_PACKAGES += AvatarPicker
 ifneq ($(strip $(BUILD_WITH_GOOGLE_GMS_EXPRESS)),true)
 PRODUCT_PACKAGES += Music \
     WallpaperPicker
+
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/rockchip_apps.mk)
 endif
 
@@ -107,11 +106,8 @@ PRODUCT_PACKAGES += \
 
 endif
 
-# system_ext partiton sepolicy (system conponent)
-SYSTEM_CONPONENT_SEPOLICY_DIR ?= device/rockchip/sys_sepolicy
-#SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS := $(SYSTEM_CONPONENT_SEPOLICY_DIR)/system_ext/public
-SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS :=  $(SYSTEM_CONPONENT_SEPOLICY_DIR)/system_ext/private
-
+# Include stats logging code in LMKD
+TARGET_LMKD_STATS_LOG := true
 # _base_mk_allowed_list :=
 
 # _my_allowed_list := $(_base_mk_allowed_list)
