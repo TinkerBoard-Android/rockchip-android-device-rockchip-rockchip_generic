@@ -63,12 +63,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_TAGS += dalvik.gc.type-precise
 
 # TODO rk fwkservices
-#PRODUCT_APEX_STANDALONE_SYSTEM_SERVER_JARS += com.rockchip.fwkservices:service-rockchip
-#PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
+PRODUCT_APEX_STANDALONE_SYSTEM_SERVER_JARS += com.rockchip.fwkservices:service-rockchip
+PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
     system/apex/com.rockchip.fwkservices.apex \
     system/framework/oat/arm64/apex@com.rockchip.fwkservices@javalib@service-rockchip.jar@classes.odex
 
-#PRODUCT_PACKAGES += com.rockchip.fwkservices
+PRODUCT_PACKAGES += com.rockchip.fwkservices
 
 PRODUCT_PACKAGES += ExactCalculator \
     SoundRecorder \
