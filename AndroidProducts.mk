@@ -15,11 +15,11 @@
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/ssi_15_arm64/ssi_15_arm64.mk \
-    $(LOCAL_DIR)/ssi_15_arm64/ssi_15_arm64_go.mk
+    $(LOCAL_DIR)/ssi_16_arm64/ssi_16_arm64.mk \
+    $(LOCAL_DIR)/ssi_16_arm64/ssi_16_arm64_go.mk
 
 COMMON_LUNCH_CHOICES := \
-    ssi_15_arm64-ap3a-userdebug \
-    ssi_15_arm64-ap3a-user \
-    ssi_15_arm64_go-ap3a-userdebug \
-    ssi_15_arm64_go-ap3a-user
+    ssi_16_arm64-ap3a-userdebug \
+    ssi_16_arm64-ap3a-user \
+    ssi_16_arm64_go-ap3a-userdebug \
+    ssi_16_arm64_go-ap3a-user
