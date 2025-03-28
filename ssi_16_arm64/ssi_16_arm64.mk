@@ -3,8 +3,8 @@ DEVICE_IS_64BIT_ONLY := true
 # Add VNDK support for GRF Vendor API Freeze A14
 PRODUCT_EXTRA_VNDK_VERSIONS := 34
  
-# First lunching is A16, api_level is 36
-PRODUCT_SHIPPING_API_LEVEL := 36
+# First lunching is A15, api_level is 35
+PRODUCT_SHIPPING_API_LEVEL := 35
 
 PRODUCT_CHARACTERISTICS := tablet
 

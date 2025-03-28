@@ -9,7 +9,7 @@ $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/audio.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/charger.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/debug.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/fs.mk)
-$(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/gms.mk)
+#$(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/gms.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/graphics.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/optimize.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/rootdir.mk)
@@ -61,10 +61,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_TAGS += dalvik.gc.type-precise
 
 # TODO rk fwkservices
-PRODUCT_APEX_STANDALONE_SYSTEM_SERVER_JARS += com.rockchip.fwkservices:service-rockchip
-PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
-    system/apex/com.rockchip.fwkservices.apex \
-    system/framework/oat/arm64/apex@com.rockchip.fwkservices@javalib@service-rockchip.jar@classes.odex
+#PRODUCT_APEX_STANDALONE_SYSTEM_SERVER_JARS += com.rockchip.fwkservices:service-rockchip
+#PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
+#    system/apex/com.rockchip.fwkservices.apex \
+#    system/framework/oat/arm64/apex@com.rockchip.fwkservices@javalib@service-rockchip.jar@classes.odex
 
 PRODUCT_PACKAGES += com.rockchip.fwkservices
 
