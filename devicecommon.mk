@@ -15,6 +15,9 @@ $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/optimize.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/rootdir.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/vab.mk)
 
+# pKVM
+$(call inherit-product, packages/modules/Virtualization/apex/product_packages.mk)
+
 PRODUCT_AAPT_CONFIG := normal large xlarge mdpi hdpi tvdpi xhdpi xxhdpi
 PRODUCT_AAPT_PREF_CONFIG :=
 PRODUCT_AAPT_PREBUILT_DPI :=
