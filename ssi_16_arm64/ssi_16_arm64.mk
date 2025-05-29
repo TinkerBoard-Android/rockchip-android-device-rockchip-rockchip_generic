@@ -17,3 +17,7 @@ PRODUCT_MANUFACTURER := rockchip
 include $(wildcard device/rockchip/rockchip_generic/configs/*.mk)
 
 $(call inherit-product, device/rockchip/rockchip_generic/ssi_16_arm64/device.mk)
+
+PRODUCT_SOONG_DEFINED_SYSTEM_IMAGE := rockchip_shared_system_image
+PRODUCT_USE_SOONG_NOTICE_XML := true
+USE_SOONG_DEFINED_SYSTEM_IMAGE := true

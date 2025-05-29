@@ -27,6 +27,11 @@ PRODUCT_PACKAGES += \
     tinymix \
     tinyplay \
     tinycap \
+    tinyhostless \
     tinypcminfo
+
+PRODUCT_PACKAGES += \
+    libaudiopolicyengineconfigurable \
+    libpolicy-subsystem
 
 USE_XML_AUDIO_POLICY_CONF := 1

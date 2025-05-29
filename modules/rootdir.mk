@@ -25,3 +25,8 @@ ifneq (,$(filter userdebug eng,$(TARGET_BUILD_VARIANT)))
 PRODUCT_PRODUCT_PROPERTIES += \
     persist.dbg.keep_debugfs_mounted=1
 endif
+
+# HACK for soong build system,
+# "ro.zygote" will select one of them.
+PRODUCT_PACKAGES += \
+    init.zygote64_32.rc

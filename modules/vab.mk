@@ -5,13 +5,15 @@ BOARD_USES_RECOVERY_AS_BOOT :=
 PRODUCT_PACKAGES += \
     update_engine \
     update_verifier \
-	cppreopts.sh \
-	update_engine_sideload \
-	sg_write_buffer \
-	f2fs_io \
-	check_f2fs \
-	update_engine_client \
-	otapreopt_script
+    cppreopts.sh \
+    update_engine_sideload \
+    sg_write_buffer \
+    f2fs_io \
+    check_f2fs \
+    update_engine_client \
+    otapreopt_script \
+    bootctl \
+    recovery-refresh
 
 AB_OTA_PARTITIONS := \
     boot

@@ -8,10 +8,10 @@ endif
 #PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/../tv/permissions/privapp-permissions-tv-common.xml:system/etc/permissions/privapp-permissions-tv-common.xml
 
-PRODUCT_PACKAGES += \
-    TvProvider \
-    rkCamera2 \
-	PartnerSupportSampleTvInput \
+#PRODUCT_PACKAGES += \
+#    TvProvider \
+#    rkCamera2 \
+#	PartnerSupportSampleTvInput \
 
 PRODUCT_PRODUCT_PROPERTIES += \
 	ro.tvinput.hdmiin.enable=true

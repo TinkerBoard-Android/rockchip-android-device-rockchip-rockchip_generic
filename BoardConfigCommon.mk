@@ -21,6 +21,15 @@ TARGET_2ND_CPU_VARIANT_RUNTIME :=
 
 TARGET_SUPPORTS_64_BIT_APPS := true
 
+# HACK for rockchip build plugins.
+# Only useful for the entire large project, not needed for small SSI projects.
+BUILD_BROKEN_PLUGIN_VALIDATION := \
+    soong-rockchip_prebuilt \
+    soong-operator \
+    rkaiq_tool_server_soong-operator \
+    soong-libcompositionengine \
+    soong-libsurfaceflinger
+
 # ONLY FOR GKI 5.10+
 #PRODUCT_ENABLE_UFFD_GC := true
 
