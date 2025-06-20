@@ -20,15 +20,6 @@ PRODUCT_PRODUCT_PROPERTIES += \
     remote_provisioning.enable_rkpd=true \
     remote_provisioning.hostname=remoteprovisioning.googleapis.com
 
-ifeq ($(strip $(TARGET_BUILD_VARIANT)), user)
-ifneq ($(strip $(BUILD_WITH_GOOGLE_GMS_EXPRESS)),true)
-$(warning ****************************************)
-$(error Please note that all your apps MUST be able to get permissions, Otherwise android cannot boot!)
-$(warning After confirming your apps, please remove the above error line!)
-$(warning ****************************************)
-endif
-endif
-
 PRODUCT_SYSTEM_PROPERTIES += \
     ro.base_build=noah \
     ro.com.google.clientidbase=$(PRODUCT_MADA_CLIENT_ID)
@@ -46,5 +37,15 @@ $(call inherit-product, vendor/partner_modules/build/$(PRODUCT_SELECTED_MAINLINE
 #  PRODUCT_PACKAGE_OVERLAYS += vendor/rockchip/common/gms/gms_overlay
 
 #GOOGLE EXPRESS PLUS CONFIGURATION
+ifeq ($(strip $(TARGET_BUILD_VARIANT)), user)
+ifeq ($(strip $(BUILD_WITH_GOOGLE_GMS_EXPRESS)), true)
 $(call inherit-product, vendor/gms_express/products/express_plus_configs.mk)
+else
+$(warning ****************************************)
+$(error Please note that all your apps MUST be able to get permissions, Otherwise android cannot boot!)
+$(warning After confirming your apps, please remove the above error line!)
+$(warning ****************************************)
+endif # GMS Express
+endif # user build
+
 endif

@@ -1,5 +1,11 @@
 ROCKCHIP_GENERIC_MODULE_PATH := device/rockchip/rockchip_generic
 
+ifneq ($(strip $(BUILD_WITH_GOOGLE_MARKET)), true)
+PRODUCT_SOONG_DEFINED_SYSTEM_IMAGE := rockchip_shared_system_image
+PRODUCT_USE_SOONG_NOTICE_XML := true
+USE_SOONG_DEFINED_SYSTEM_IMAGE := true
+endif
+
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/window_extensions.mk)
@@ -12,7 +18,7 @@ $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/debug.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/default_apps.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/fs.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/generic_product.mk)
-#$(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/gms.mk)
+$(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/gms.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/graphics.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/optimize.mk)
 $(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/rootdir.mk)

@@ -14,10 +14,12 @@ PRODUCT_BRAND := rockchip
 PRODUCT_MODEL := SSI 16 on ARM64
 PRODUCT_MANUFACTURER := rockchip
 
+BUILD_WITH_GOOGLE_MARKET ?= false
+BUILD_WITH_GOOGLE_MARKET_ALL ?= false
+BUILD_WITH_GOOGLE_GMS_EXPRESS ?= true
+BUILD_WITH_EEA ?= false
+BUILD_WITH_EEA_TYPE ?= v2_type4c
+
 include $(wildcard device/rockchip/rockchip_generic/configs/*.mk)
 
 $(call inherit-product, device/rockchip/rockchip_generic/ssi_16_arm64/device.mk)
-
-PRODUCT_SOONG_DEFINED_SYSTEM_IMAGE := rockchip_shared_system_image
-PRODUCT_USE_SOONG_NOTICE_XML := true
-USE_SOONG_DEFINED_SYSTEM_IMAGE := true
