@@ -334,7 +334,7 @@ EOF
     _rkbuild_save_config "kernel_config" "\$kernel_config"
     _rkbuild_save_config "kernel_dts" "\$kernel_dts"
     _rkbuild_save_config "clang_version" "\$clang_version"
-    _rkbuild_save_config "kernel_path" "\$sdk_path/\$kernel_path"
+    _rkbuild_save_config "kernel_path" "$sdk_path/\$kernel_path"
     }
 
     setup_vendor
