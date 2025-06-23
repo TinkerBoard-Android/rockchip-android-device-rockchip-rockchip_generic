@@ -1,6 +1,14 @@
 #!/bin/bash
-CONFIG_FILE="config.json"
+CONFIG_FILE="$(pwd)/config.json"
 RK_MODULES_PATHS=()
+
+# For clean env use
+export RKBUILD_HOME="$HOME"
+export RKBUILD_USER="$USER"
+export RKBUILD_LOGNAME="$LOGNAME"
+export RKBUILD_TERM="${TERM:-xterm-256color}"
+export RKBUILD_SHELL="${SHELL:-/bin/bash}"
+
 SOFTWARE_LINK_INCLUDE_LISTS=(
     #"device/rockchip/rk3588"
 )
@@ -10,53 +18,33 @@ SOFTWARE_LINK_EXCLUDE_LISTS=(
     "vendor/rockchip/hardware"
 )
 
-RKBUILD_ASSUME_JQ="$(pwd)/vendor/rockchip/prebuilts/third_party/jq"
-export PATH="$RKBUILD_ASSUME_JQ:$PATH"
+RKBUILD_JQ="$(pwd)/vendor/rockchip/prebuilts/third_party/jq/jq"
 
+# Generic tools
 _rkbuild_log_info()  { echo -e "\033[0;32m[INFO] $*\033[0m"; }
 _rkbuild_log_warn()  { echo -e "\033[0;33m[WARN] $*\033[0m"; }
 _rkbuild_log_error() { echo -e "\033[0;31m[ERROR] $*\033[0m"; }
 
-check_deps() {
-  command -v jq >/dev/null 2>&1 || { _rkbuild_log_error "❌ 需要安装 jq"; return 1; }
-}
-
-function rkbuild_usage() {
-    echo "Usage: $0 { setup | reset | status | build | help }"
-    echo "- setup"
-    echo "    Setup the Android_VENDOR_SDK software link"
-    echo "- reset"
-    echo "    Reset the Android_VENDOR_SDK software link"
-    echo "- status"
-    echo "    Query the Android_VENDOR_SDK software link status"
-    echo "- merge"
-    echo "    Merge images from target-files"
-    echo "- mkupdate"
-    echo "    Create update.img"
-    echo "- build { uboot | kernel | ssi | vendor | all }"
-    echo "    - uboot: Build the uboot in Android_VENDOR_SDK"
-    echo "    - kernel: Build the kernel modules in Android_VENDOR_SDK"
-    echo "    - ssi: Build the system SDK"
-    echo "    - vendor: Build the GRF SDK"
-    echo "    - all: Build the uboot & kernel & ssi & vendor, then pack the images to update.img"
-    echo "- help"
-    echo ""
+_rkbuild_check_deps() {
+  command -v $RKBUILD_JQ >/dev/null 2>&1 || { _rkbuild_log_error "❌ 需要安装 jq"; return 1; }
 }
 
 _rkbuild_save_config() {
+    _rkbuild_check_deps
     local key=$1
     local value=$2
     if [[ -f $CONFIG_FILE ]]; then
-        jq --arg k "$key" --arg v "$value" '.[$k] = $v' $CONFIG_FILE > tmp.$$.json && mv tmp.$$.json $CONFIG_FILE
+        $RKBUILD_JQ --arg k "$key" --arg v "$value" '.[$k] = $v' $CONFIG_FILE > tmp.$$.json && mv tmp.$$.json $CONFIG_FILE
     else
-        jq -n --arg k "$key" --arg v "$value" '{($k): $v}' > $CONFIG_FILE
+        $RKBUILD_JQ -n --arg k "$key" --arg v "$value" '{($k): $v}' > $CONFIG_FILE
     fi
 }
 
 _rkbuild_load_config() {
+    _rkbuild_check_deps
     local key=$1
     if [[ -f $CONFIG_FILE ]]; then
-        jq -r --arg k "$key" '.[$k] // empty' $CONFIG_FILE
+        $RKBUILD_JQ -r --arg k "$key" '.[$k] // empty' $CONFIG_FILE
     else
         echo ""
     fi
@@ -88,6 +76,53 @@ _rkbuild_check_file_exists() {
     fi
 
     return 0
+}
+
+function rkbuild_usage() {
+    echo "Usage: $0 { setup | reset | status | build | help }"
+    echo "- setup"
+    echo "    Setup the Android_VENDOR_SDK software link"
+    echo "- reset"
+    echo "    Reset the Android_VENDOR_SDK software link"
+    echo "- status"
+    echo "    Query the Android_VENDOR_SDK software link status"
+    echo "- merge"
+    echo "    Merge images from target-files"
+    echo "- mkupdate"
+    echo "    Create update.img"
+    echo "- build { uboot | kernel | ssi | vendor | all }"
+    echo "    - uboot: Build the uboot in Android_VENDOR_SDK"
+    echo "    - kernel: Build the kernel modules in Android_VENDOR_SDK"
+    echo "    - ssi: Build the system SDK"
+    echo "    - vendor: Build the GRF SDK"
+    echo "    - all: Build the uboot & kernel & ssi & vendor, then pack the images to update.img"
+    echo "- help"
+    echo ""
+}
+
+# These tools should be inject to vnd env
+INJECT_FUNCS=(_rkbuild_log_info _rkbuild_log_error _rkbuild_log_warn \
+    _rkbuild_check_deps _rkbuild_save_config _rkbuild_load_config \
+    _rkbuild_create_dir _rkbuild_clean_file _rkbuild_check_file_exists)
+
+function _rkbuild_run_in_vnd() {
+    local funcs_def
+    local script
+    funcs_def="$(declare -f "${INJECT_FUNCS[@]}")"
+    script="$(cat)"
+    env -i \
+        HOME="$RKBUILD_HOME" USER="$RKBUILD_USER" LOGNAME="$RKBUILD_LOGNAME" \
+        TERM="$RKBUILD_TERM" SHELL="$RKBUILD_SHELL" \
+        RKBUILD_JQ="$RKBUILD_JQ" \
+        CONFIG_FILE="$CONFIG_FILE" \
+        bash --login -c "
+set +v
+set +x
+# Inject funcs
+$funcs_def
+# Real command
+$script
+"
 }
 
 _check_build_envsetup() {
@@ -226,6 +261,7 @@ function rkbuild_setup() {
         return 1
     fi
 
+    _rkbuild_run_in_vnd <<EOF
     pushd "$sdk_path" > /dev/null || return 1
     if [[ -f build/envsetup.sh ]]; then
         source build/envsetup.sh
@@ -237,6 +273,7 @@ function rkbuild_setup() {
         return 1
     fi
     popd > /dev/null
+EOF
 
     printf "请输入Android_VENDOR_SDK的lunch选项(例如: rk3588_u-user): "
     read -e vendor_lunch
@@ -281,17 +318,28 @@ function rkbuild_setup() {
         return 1
     fi
 
+    _rkbuild_run_in_vnd <<EOF
     pushd $sdk_path
     source build/envsetup.sh
     lunch $vendor_lunch
-    #sed -i 's#vendor/gms_express/express#vendor/partner_gms/express#g' device/rockchip/common/modules/gms.mk
-    local platform_soc=$(get_build_var TARGET_BOARD_PLATFORM)
-    local uboot_config=$(get_build_var PRODUCT_UBOOT_CONFIG)
-    local kernel_config=$(get_build_var PRODUCT_KERNEL_CONFIG)
-    local kernel_dts=$(get_build_var PRODUCT_KERNEL_DTS)
-    local clang_version=$(grep -rn clang- build.sh | grep -o 'clang-[^/]*')
-    local kernel_path=$(get_build_var PRODUCT_KERNEL_PATH)
+    setup_vendor() {
+    local platform_soc=\$(get_build_var TARGET_BOARD_PLATFORM)
+    local uboot_config=\$(get_build_var PRODUCT_UBOOT_CONFIG)
+    local kernel_config=\$(get_build_var PRODUCT_KERNEL_CONFIG)
+    local kernel_dts=\$(get_build_var PRODUCT_KERNEL_DTS)
+    local clang_version=\$(grep -rn clang- build.sh | grep -o 'clang-[^/]*')
+    local kernel_path=\$(get_build_var PRODUCT_KERNEL_PATH)
+    _rkbuild_save_config "platform_soc" "\$platform_soc"
+    _rkbuild_save_config "uboot_config" "\$uboot_config"
+    _rkbuild_save_config "kernel_config" "\$kernel_config"
+    _rkbuild_save_config "kernel_dts" "\$kernel_dts"
+    _rkbuild_save_config "clang_version" "\$clang_version"
+    _rkbuild_save_config "kernel_path" "\$sdk_path/\$kernel_path"
+    }
+
+    setup_vendor
     popd
+EOF
 
     _rkbuild_save_config "system_lunch" "$system_product-$system_release-$system_variant"
     _rkbuild_save_config "system_product" "$system_product"
@@ -300,15 +348,9 @@ function rkbuild_setup() {
     _rkbuild_save_config "vendor_lunch" "$vendor_lunch"
     _rkbuild_save_config "vendor_product" "${vendor_lunch%%-*}"
     _rkbuild_save_config "vendor_variant" "${vendor_lunch##*-}"
-    _rkbuild_save_config "platform_soc" "$platform_soc"
     _rkbuild_save_config "platform_version" "Android$platform_version"
     _rkbuild_save_config "build_id" "$build_id"
     _rkbuild_save_config "build_number" $build_number
-    _rkbuild_save_config "uboot_config" "$uboot_config"
-    _rkbuild_save_config "kernel_config" "$kernel_config"
-    _rkbuild_save_config "kernel_dts" "$kernel_dts"
-    _rkbuild_save_config "clang_version" "$clang_version"
-    _rkbuild_save_config "kernel_path" "$sdk_path/$kernel_path"
     _rkbuild_save_config "symlink_cache" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/.symlinks_cache"
     _rkbuild_save_config "grf_output" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product"
     _rkbuild_save_config "dist_direc" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product/dist"
@@ -385,48 +427,46 @@ function rkbuild_build() {
     case "$component" in
         uboot)
             _rkbuild_log_warn "Starting build u-boot..."
+            _rkbuild_run_in_vnd <<EOF
             pushd $Android_VENDOR_SDK
             source build/envsetup.sh
-            lunch $vendor_lunch
-            #sed -i 's#vendor/gms_express/express#vendor/partner_gms/express#g' device/rockchip/common/modules/gms.mk
             cd u-boot && make clean && make mrproper && make distclean && make $uboot_config && ./make.sh && cd -
-
             cp -af u-boot/*_loader_*.bin $IMAGES_DIR/MiniLoaderAll.bin
             cp -af u-boot/uboot.img $IMAGES_DIR/uboot.img
             if [[ -f "u-boot/trust.img" ]]; then
                 cp -af u-boot/trust.img $IMAGES_DIR/trust.img
             fi
             popd
+EOF
             ;;
         kernel)
             _rkbuild_log_warn "Starting build kernel..."
+            _rkbuild_run_in_vnd <<EOF
             pushd $Android_VENDOR_SDK
             source build/envsetup.sh
             lunch $vendor_lunch
-            #sed -i 's#vendor/gms_express/express#vendor/partner_gms/express#g' device/rockchip/common/modules/gms.mk
             ./build.sh -CKd $kernel_dts
             popd
+EOF
             ;;
         vendor)
             _rkbuild_log_warn "Starting build vendor..."
+            _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
+            _rkbuild_run_in_vnd <<EOF
             pushd $Android_VENDOR_SDK
-            _rkbuild_clean_file "${pwd}/out/dist"
             source build/envsetup.sh
             lunch $vendor_lunch
-            #sed -i 's#vendor/gms_express/express#vendor/partner_gms/express#g' device/rockchip/common/modules/gms.mk
             PRODUCT_BUILDING_GRF=true make dist
             cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
             cp -af rockdev/Image-$vendor_product/* $IMAGES_DIR/
             popd
+EOF
             ;;
         ssi)
             _rkbuild_log_warn "Starting build ssi..."
             pushd $Android_SYSTEM_SDK
             pwd
             _rkbuild_clean_file "${pwd}/out/dist"
-            source build/envsetup.sh
-            lunch $system_lunch
-            #sed -i 's#vendor/partner_gms/express#vendor/gms_express/express#g' device/rockchip/common/modules/gms.mk
             make dist
             cp -af out/dist/$system_product-target_files-$build_number.zip $DIST_DIR/$system_product-target_files-$build_number-system.zip
             popd
