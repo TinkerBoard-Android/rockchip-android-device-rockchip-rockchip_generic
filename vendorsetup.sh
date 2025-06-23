@@ -414,7 +414,7 @@ function rkbuild_build() {
             source build/envsetup.sh
             lunch $vendor_lunch
             #sed -i 's#vendor/gms_express/express#vendor/partner_gms/express#g' device/rockchip/common/modules/gms.mk
-            make dist
+            PRODUCT_BUILDING_GRF=true make dist
             cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
             cp -af rockdev/Image-$vendor_product/* $IMAGES_DIR/
             popd
