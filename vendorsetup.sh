@@ -456,7 +456,8 @@ EOF
             pushd $Android_VENDOR_SDK
             source build/envsetup.sh
             lunch $vendor_lunch
-            PRODUCT_BUILDING_GRF=true make dist
+            export BUILD_NUMBER=$build_number
+            PRODUCT_BUILDING_GRF=true BOARD_AVB_ENABLE=true make dist
             cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
             cp -af rockdev/Image-$vendor_product/* $IMAGES_DIR/
             popd
