@@ -379,7 +379,6 @@ function rkbuild_merge() {
         --output-target-files "$DIST_DIR/$system_product-target_files-merged.zip" \
         --output-img "$DIST_DIR/$system_product-images-merged-fastboot.zip" \
         --output-ota "$DIST_DIR/$system_product-ota-merged.zip" \
-        --rebuild-sepolicy \
         --allow-duplicate-apkapex-keys -v \
         --output-super "$IMAGES_DIR/super.img"
 }
@@ -388,10 +387,33 @@ function rkbuild_mkupdate() {
     _rkbuild_check_file_exists "$CONFIG_FILE"
 
     local platform_soc=$(_rkbuild_load_config "platform_soc")
+    local system_product=$(_rkbuild_load_config "system_product")
+    local DIST_DIR=$(_rkbuild_load_config "dist_direc")
     local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
     local PACK_TOOL_DIR=RKTools/linux/Linux_Pack_Firmware
 
     _rkbuild_log_warn "Starting pack update.img"
+
+    local fb_zip_file="$DIST_DIR/$system_product-images-merged-fastboot.zip"
+    if unzip -l "$fb_zip_file" | grep -q "super_empty\.img"; then
+        super_empty_exists=true # dynamic partition
+    else
+        super_empty_exists=false
+    fi
+
+    if [ "$super_empty_exists" = true ]; then
+        skip_files=("cache.img" "odm.img" "odm_dlkm.img" "product.img" "pvmfw.img" "super_empty.img" "system.img" "system_dlkm.img" "system_ext.img" "vendor.img" "vendor_dlkm.img")
+    else
+        skip_files=()
+    fi
+
+    if [ ${#skip_files[@]} -ne 0 ]; then
+        _rkbuild_log_warn "super_empty.img found. Skipping specified image files."
+        unzip -o "$fb_zip_file" "*.img" -x "${skip_files[@]}" -d $IMAGES_DIR
+    else
+        _rkbuild_log_warn "super_empty.img not found. Extracting all .img files."
+        unzip -o "$fb_zip_file" "*.img" -d $IMAGES_DIR
+    fi
 
     _rkbuild_create_dir $PACK_TOOL_DIR/rockdev/Image/
     cp -af $IMAGES_DIR/* $PACK_TOOL_DIR/rockdev/Image/
@@ -466,7 +488,6 @@ EOF
         ssi)
             _rkbuild_log_warn "Starting build ssi..."
             pushd $Android_SYSTEM_SDK
-            pwd
             _rkbuild_clean_file "${pwd}/out/dist"
             make dist
             cp -af out/dist/$system_product-target_files-$build_number.zip $DIST_DIR/$system_product-target_files-$build_number-system.zip
