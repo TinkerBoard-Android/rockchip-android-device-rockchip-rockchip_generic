@@ -363,6 +363,7 @@ EOF
 }
 
 function rkbuild_merge() {
+    _check_build_envsetup || return 1
     _rkbuild_check_file_exists "$CONFIG_FILE"
 
     local system_product=$(_rkbuild_load_config "system_product")
@@ -424,6 +425,7 @@ function rkbuild_mkupdate() {
 
 function rkbuild_build() {
     _rkbuild_check_file_exists "$CONFIG_FILE"
+    _check_build_envsetup || return 1
 
     local Android_SYSTEM_SDK=$(_rkbuild_load_config "Android_SYSTEM_SDK")
     local Android_VENDOR_SDK=$(_rkbuild_load_config "Android_VENDOR_SDK")
