@@ -354,7 +354,7 @@ EOF
     _rkbuild_save_config "symlink_cache" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/.symlinks_cache"
     _rkbuild_save_config "grf_output" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product"
     _rkbuild_save_config "dist_direc" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product/dist"
-    _rkbuild_save_config "images_dir" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product/Image-$system_product-$system_release-$system_variant-$vendor_lunch"
+    _rkbuild_save_config "images_dir" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product/$vendor_lunch"
 
     _rkbuild_parse_rk_modules_paths
     _rkbuild_setup_symlinks
