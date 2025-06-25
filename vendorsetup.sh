@@ -447,9 +447,44 @@ function rkbuild_build() {
     unset BUILD_NUMBER
     export BUILD_NUMBER=$build_number
 
-    local component="$1"
-    case "$component" in
-        uboot)
+    local do_uboot=0 do_kernel=0 do_vendor=0 do_ssi=0 do_all=0
+
+    for component in "$@"; do
+        case "$component" in
+            uboot) do_uboot=1 ;;
+            kernel) do_kernel=1 ;;
+            vendor) do_vendor=1 ;;
+            ssi) do_ssi=1 ;;
+            all) do_all=1 ;;
+            *) _rkbuild_log_error "Unknow component: $component"; rkbuild_usage; return 1 ;;
+        esac
+    done
+
+    if [[ $do_all -eq 1 ]]; then
+        rkbuild_build uboot kernel vendor ssi
+        rkbuild_merge
+        rkbuild_mkupdate
+        return 0
+    fi
+
+    # If ssi requested, build independently
+    if [[ $do_ssi -eq 1 ]]; then
+        (
+            _rkbuild_log_warn "Starting build ssi..."
+            pushd $Android_SYSTEM_SDK
+            _rkbuild_clean_file "${pwd}/out/dist"
+            make dist
+            cp -af out/dist/$system_product-target_files-$build_number.zip $DIST_DIR/$system_product-target_files-$build_number-system.zip
+            popd
+        ) &
+    fi
+
+    # PID
+    local pid_uboot= pid_kernel=
+
+    # Start uboot and kernel in background if requested
+    if [[ $do_uboot -eq 1 ]]; then
+        (
             _rkbuild_log_warn "Starting build u-boot..."
             _rkbuild_run_in_vnd <<EOF
             pushd $Android_VENDOR_SDK
@@ -462,53 +497,72 @@ function rkbuild_build() {
             fi
             popd
 EOF
-            ;;
-        kernel)
+        ) &
+        pid_uboot=$!
+    fi
+
+    GENERIC_BUILD_GRF="BUILD_NUMBER=$build_number \
+PRODUCT_BUILDING_GRF=true \
+PRODUCT_KERNEL_ARCH=arm64 \
+BOARD_AVB_ENABLE=true \
+BOARD_USES_AB_IMAGE=true \
+BOARD_BUILD_GKI=true \
+BOARD_ROCKCHIP_VEHICLE=false"
+
+    if [[ $do_kernel -eq 1 && $do_vendor -eq 1 ]]; then
+        _rkbuild_log_warn "等待 uboot 构建完成（如果有）..."
+       [[ -n "$pid_uboot" ]] && wait "$pid_uboot" || true
+
+       _rkbuild_log_warn "Starting joint build: kernel + vendor"
+       _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
+       _rkbuild_run_in_vnd <<EOF
+       pushd $Android_VENDOR_SDK
+       source build/envsetup.sh
+       lunch $vendor_lunch
+       $GENERIC_BUILD_GRF ./build.sh -CKAd $kernel_dts
+       cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
+       ./mkimage.sh
+       rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
+       popd
+EOF
+    elif [[ $do_kernel -eq 1 ]]; then
+        (
             _rkbuild_log_warn "Starting build kernel..."
             _rkbuild_run_in_vnd <<EOF
             pushd $Android_VENDOR_SDK
             source build/envsetup.sh
             lunch $vendor_lunch
-            ./build.sh -CKd $kernel_dts
+            $GENERIC_BUILD_GRF ./build.sh -CKd $kernel_dts
+            cp $OUT/vendor_boot.img "$IMAGES_DIR/"
             popd
 EOF
-            ;;
-        vendor)
-            _rkbuild_log_warn "Starting build vendor..."
-            _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
-            _rkbuild_run_in_vnd <<EOF
-            pushd $Android_VENDOR_SDK
-            source build/envsetup.sh
-            lunch $vendor_lunch
-            export BUILD_NUMBER=$build_number
-            PRODUCT_BUILDING_GRF=true BOARD_AVB_ENABLE=true make dist
-            cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
-            ./mkimage.sh
-            rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
-            popd
+        ) &
+        pid_kernel=$!
+    # Wait for uboot and kernel before building vendor
+    elif [[ $do_vendor -eq 1 ]]; then
+        _rkbuild_log_warn "等待 uboot/kernel 构建完成..."
+
+        [[ -n "$pid_uboot" ]] && wait "$pid_uboot" || true
+
+        _rkbuild_log_warn "Starting build vendor..."
+        _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
+        _rkbuild_run_in_vnd <<EOF
+        pushd $Android_VENDOR_SDK
+        source build/envsetup.sh
+        lunch $vendor_lunch
+        export BUILD_NUMBER=$build_number
+        PRODUCT_BUILDING_GRF=true BOARD_AVB_ENABLE=true make dist
+        cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
+        ./mkimage.sh
+        rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
+        popd
 EOF
-            ;;
-        ssi)
-            _rkbuild_log_warn "Starting build ssi..."
-            pushd $Android_SYSTEM_SDK
-            _rkbuild_clean_file "${pwd}/out/dist"
-            make dist
-            cp -af out/dist/$system_product-target_files-$build_number.zip $DIST_DIR/$system_product-target_files-$build_number-system.zip
-            popd
-            ;;
-        all)
-            rkbuild_build uboot
-            rkbuild_build kernel
-            rkbuild_build vendor
-            rkbuild_build ssi
-            rkbuild_merge
-            rkbuild_mkupdate
-            ;;
-        *)
-            _rkbuild_log_error "未知的编译组件: $component"
-            rkbuild_usage
-            ;;
-    esac
+    fi
+
+
+
+    # wait all build
+    wait
 }
 
 function rkbuild() {
