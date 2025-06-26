@@ -4,6 +4,9 @@ PRODUCT_DEFAULT_PROPERTY_OVERRIDES += \
     debug.sf.ignore_hwc_physical_display_orientation=true
 endif
 
+PRODUCT_PACKAGES += \
+    OverlayEnableDesktopMode
+
 # TODO tvinput
 #PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/../tv/permissions/privapp-permissions-tv-common.xml:system/etc/permissions/privapp-permissions-tv-common.xml
