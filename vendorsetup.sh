@@ -79,13 +79,16 @@ _rkbuild_check_file_exists() {
 }
 
 function rkbuild_usage() {
-    echo "Usage: $0 { setup | reset | status | build | help }"
+    echo "Usage: $0 { setup | reset | status | pathmod | build | help }"
     echo "- setup"
     echo "    Setup the Android_VENDOR_SDK software link"
     echo "- reset"
     echo "    Reset the Android_VENDOR_SDK software link"
     echo "- status"
     echo "    Query the Android_VENDOR_SDK software link status"
+    echo "- pathmod"
+    echo "    Print the source directory corresponding to the module name"
+    echo "    pathmod libfoo[.vendor], libfoo.vendor will look for libfoo in the GRF SDK"
     echo "- merge"
     echo "    Merge images from target-files"
     echo "- mkupdate"
@@ -243,6 +246,42 @@ function rkbuild_status() {
             echo "🔗 $link_name -> $(readlink "$link_name")"
         fi
     done < "$SYMLINK_CACHE_FILE"
+}
+
+function _rkbuild_pathmod_vendor() {
+    local Android_VENDOR_SDK=$(_rkbuild_load_config "Android_VENDOR_SDK")
+    local vendor_lunch=$(_rkbuild_load_config "vendor_lunch")
+
+    local input=$1
+    _rkbuild_log_info "[$input] in GRF:"
+
+    _rkbuild_run_in_vnd <<EOF
+    pushd $Android_VENDOR_SDK > /dev/null
+    source build/envsetup.sh > /dev/null
+    lunch $vendor_lunch > /dev/null
+    pathmod $input
+    popd > /dev/null
+EOF
+}
+
+function rkbuild_pathmod() {
+    _check_build_envsetup || return 1
+
+    local input="$1"
+
+    if [[ ! -f "$CONFIG_FILE" ]]; then
+        _rkbuild_log_info "[$input] in SDK:"
+        pathmod "$input"
+    else
+        if [[ "$input" == *.vendor ]]; then
+            local base="${input%.vendor}"
+            _rkbuild_pathmod_vendor "$base"
+        else
+            _rkbuild_log_info "[$input] in SDK:"
+            pathmod "$input"
+            #_rkbuild_pathmod_vendor "$input"
+        fi
+    fi
 }
 
 function rkbuild_setup() {
@@ -582,6 +621,9 @@ function rkbuild() {
             ;;
         status)
             rkbuild_status
+            ;;
+        pathmod)
+            rkbuild_pathmod "$2"
             ;;
         mkupdate)
             rkbuild_mkupdate
