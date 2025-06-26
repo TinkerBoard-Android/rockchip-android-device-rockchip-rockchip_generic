@@ -374,6 +374,9 @@ function rkbuild_merge() {
 
     _rkbuild_log_warn "Starting merge images"
 
+    _rkbuild_check_file_exists "$DIST_DIR/$system_product-target_files-$build_number-system.zip" || return 1
+    _rkbuild_check_file_exists "$DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip" || return 1
+
     out/host/linux-x86/bin/merge_target_files \
         --framework-target-files "$DIST_DIR/$system_product-target_files-$build_number-system.zip" \
         --vendor-target-files "$DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip" \
@@ -396,6 +399,8 @@ function rkbuild_mkupdate() {
     _rkbuild_log_warn "Starting pack update.img"
 
     local fb_zip_file="$DIST_DIR/$system_product-images-merged-fastboot.zip"
+    _rkbuild_check_file_exists "$fb_zip_file" || return 1
+
     if unzip -l "$fb_zip_file" | grep -q "super_empty\.img"; then
         super_empty_exists=true # dynamic partition
     else
@@ -404,8 +409,9 @@ function rkbuild_mkupdate() {
 
     if [ "$super_empty_exists" = true ]; then
         skip_files=("cache.img" "odm.img" "odm_dlkm.img" "product.img" "pvmfw.img" "super_empty.img" "system.img" "system_dlkm.img" "system_ext.img" "vendor.img" "vendor_dlkm.img")
+        skip_files+=("uboot.img" "resource.img")
     else
-        skip_files=()
+        skip_files=("uboot.img" "resource.img")
     fi
 
     if [ ${#skip_files[@]} -ne 0 ]; then
@@ -533,7 +539,8 @@ EOF
             source build/envsetup.sh
             lunch $vendor_lunch
             $GENERIC_BUILD_GRF ./build.sh -CKd $kernel_dts
-            cp $OUT/vendor_boot.img "$IMAGES_DIR/"
+            cp -af $OUT/vendor_boot.img "$IMAGES_DIR/"
+            cp -af "rockdev/Image-$vendor_product/resource.img" "$IMAGES_DIR/"
             popd
 EOF
         ) &
