@@ -1,10 +1,10 @@
 ROCKCHIP_GENERIC_MODULE_PATH := device/rockchip/rockchip_generic
 
-ifneq ($(strip $(BUILD_WITH_GOOGLE_MARKET)), true)
-PRODUCT_SOONG_DEFINED_SYSTEM_IMAGE := rockchip_shared_system_image
-PRODUCT_USE_SOONG_NOTICE_XML := true
-USE_SOONG_DEFINED_SYSTEM_IMAGE := true
-endif
+#ifneq ($(strip $(BUILD_WITH_GOOGLE_MARKET)), true)
+#PRODUCT_SOONG_DEFINED_SYSTEM_IMAGE := rockchip_shared_system_image
+#PRODUCT_USE_SOONG_NOTICE_XML := true
+#USE_SOONG_DEFINED_SYSTEM_IMAGE := true
+#endif
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
