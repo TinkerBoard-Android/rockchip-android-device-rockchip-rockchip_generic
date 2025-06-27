@@ -128,6 +128,26 @@ $script
 "
 }
 
+_rkbuild_export_grf_env() {
+    _rkbuild_check_file_exists "$CONFIG_FILE"
+
+    local build_number=$(_rkbuild_load_config "build_number")
+    local product_api_level=$(_rkbuild_load_config "product_api_level")
+    local super_partition_size=$(_rkbuild_load_config "super_partition_size")
+
+    cat <<EOF
+export BUILD_NUMBER=$build_number
+export PRODUCT_BUILDING_GRF=true
+export PRODUCT_KERNEL_ARCH=arm64
+export BOARD_AVB_ENABLE_OVERRIDE=true
+export BOARD_USES_AB_IMAGE=true
+export BOARD_BUILD_GKI_OVERRIDE=true
+export PRODUCT_SHIPPING_API_LEVEL_OVERRIDE=$product_api_level
+export BOARD_SUPER_PARTITION_SIZE_OVERRIDE=$super_partition_size
+export BOARD_ROCKCHIP_VEHICLE=false
+EOF
+}
+
 _check_build_envsetup() {
     if [[ -z "$ANDROID_BUILD_TOP" ]]; then
         _rkbuild_log_error "Please setup the environment for your product first, such as:"
@@ -342,7 +362,9 @@ EOF
     local system_variant=$(get_build_var TARGET_BUILD_VARIANT)
     local system_release=$TARGET_RELEASE
     local platform_version=$(get_build_var PLATFORM_VERSION)
+    local product_api_level=$(get_build_var PRODUCT_SHIPPING_API_LEVEL)
     local build_id=$(get_build_var BUILD_ID)
+    local super_partition_size=$(get_build_var BOARD_SUPER_PARTITION_SIZE)
 
     if [[ -z $system_product || -z $system_variant ]]; then
         _rkbuild_log_error "Please setup the environment for your product first, such as:"
@@ -361,6 +383,7 @@ EOF
     pushd $sdk_path
     source build/envsetup.sh
     lunch $vendor_lunch
+    $(_rkbuild_export_grf_env)
     setup_vendor() {
     local platform_soc=\$(get_build_var TARGET_BOARD_PLATFORM)
     local uboot_config=\$(get_build_var PRODUCT_UBOOT_CONFIG)
@@ -380,6 +403,13 @@ EOF
     popd
 EOF
 
+    local current_dts=$(_rkbuild_load_config "kernel_dts")
+    printf "当前 PRODUCT_KERNEL_DTS=$current_dts, 若需要修改DTS请输入, 回车将使用默认值: "
+    read -e kernel_dts
+    if [[ -n "$kernel_dts" && "$kernel_dts" != "$current_dts" ]]; then
+        _rkbuild_save_config "kernel_dts" "$kernel_dts"
+    fi
+
     _rkbuild_save_config "system_lunch" "$system_product-$system_release-$system_variant"
     _rkbuild_save_config "system_product" "$system_product"
     _rkbuild_save_config "system_variant" "$system_variant"
@@ -388,7 +418,9 @@ EOF
     _rkbuild_save_config "vendor_product" "${vendor_lunch%%-*}"
     _rkbuild_save_config "vendor_variant" "${vendor_lunch##*-}"
     _rkbuild_save_config "platform_version" "Android$platform_version"
+    _rkbuild_save_config "product_api_level" "$product_api_level"
     _rkbuild_save_config "build_id" "$build_id"
+    _rkbuild_save_config "super_partition_size" "$super_partition_size"
     _rkbuild_save_config "build_number" $build_number
     _rkbuild_save_config "symlink_cache" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/.symlinks_cache"
     _rkbuild_save_config "grf_output" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product"
@@ -440,17 +472,12 @@ function rkbuild_mkupdate() {
     local fb_zip_file="$DIST_DIR/$system_product-images-merged-fastboot.zip"
     _rkbuild_check_file_exists "$fb_zip_file" || return 1
 
+    skip_files=("uboot.img" "resource.img")
     if unzip -l "$fb_zip_file" | grep -q "super_empty\.img"; then
-        super_empty_exists=true # dynamic partition
-    else
-        super_empty_exists=false
-    fi
-
-    if [ "$super_empty_exists" = true ]; then
-        skip_files=("cache.img" "odm.img" "odm_dlkm.img" "product.img" "pvmfw.img" "super_empty.img" "system.img" "system_dlkm.img" "system_ext.img" "vendor.img" "vendor_dlkm.img")
-        skip_files+=("uboot.img" "resource.img")
-    else
-        skip_files=("uboot.img" "resource.img")
+        skip_files+=(
+            "cache.img" "odm.img" "odm_dlkm.img" "product.img" "pvmfw.img" "super_empty.img"
+            "system.img" "system_dlkm.img" "system_ext.img" "vendor.img" "vendor_dlkm.img"
+        )
     fi
 
     if [ ${#skip_files[@]} -ne 0 ]; then
@@ -474,6 +501,7 @@ function rkbuild_build() {
 
     local Android_SYSTEM_SDK=$(_rkbuild_load_config "Android_SYSTEM_SDK")
     local Android_VENDOR_SDK=$(_rkbuild_load_config "Android_VENDOR_SDK")
+    local kernel_path=$(_rkbuild_load_config "kernel_path")
     local system_lunch=$(_rkbuild_load_config "system_lunch")
     local vendor_lunch=$(_rkbuild_load_config "vendor_lunch")
     local system_product=$(_rkbuild_load_config "system_product")
@@ -517,7 +545,7 @@ function rkbuild_build() {
         (
             _rkbuild_log_warn "Starting build ssi..."
             pushd $Android_SYSTEM_SDK
-            _rkbuild_clean_file "${pwd}/out/dist"
+            _rkbuild_clean_file "$Android_SYSTEM_SDK/out/dist"
             make dist
             cp -af out/dist/$system_product-target_files-$build_number.zip $DIST_DIR/$system_product-target_files-$build_number-system.zip
             popd
@@ -546,14 +574,6 @@ EOF
         pid_uboot=$!
     fi
 
-    GENERIC_BUILD_GRF="BUILD_NUMBER=$build_number \
-PRODUCT_BUILDING_GRF=true \
-PRODUCT_KERNEL_ARCH=arm64 \
-BOARD_AVB_ENABLE=true \
-BOARD_USES_AB_IMAGE=true \
-BOARD_BUILD_GKI=true \
-BOARD_ROCKCHIP_VEHICLE=false"
-
     if [[ $do_kernel -eq 1 && $do_vendor -eq 1 ]]; then
         _rkbuild_log_warn "等待 uboot 构建完成（如果有）..."
        [[ -n "$pid_uboot" ]] && wait "$pid_uboot" || true
@@ -564,7 +584,8 @@ BOARD_ROCKCHIP_VEHICLE=false"
        pushd $Android_VENDOR_SDK
        source build/envsetup.sh
        lunch $vendor_lunch
-       $GENERIC_BUILD_GRF ./build.sh -CKAd $kernel_dts
+       $(_rkbuild_export_grf_env)
+       ./build.sh -CKAd $kernel_dts
        cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
        ./mkimage.sh
        rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
@@ -577,9 +598,11 @@ EOF
             pushd $Android_VENDOR_SDK
             source build/envsetup.sh
             lunch $vendor_lunch
-            $GENERIC_BUILD_GRF ./build.sh -CKd $kernel_dts
-            cp -af $OUT/vendor_boot.img "$IMAGES_DIR/"
-            cp -af "rockdev/Image-$vendor_product/resource.img" "$IMAGES_DIR/"
+            $(_rkbuild_export_grf_env)
+            ./build.sh -CKd $kernel_dts
+            cp -af "$kernel_path/resource.img" "$IMAGES_DIR/"
+            cp -af "out/target/product/$vendor_product/vendor_boot.img" "$IMAGES_DIR/"
+            cp -af "out/target/product/$vendor_product/vendor_boot-debug.img" "$IMAGES_DIR/"
             popd
 EOF
         ) &
@@ -596,16 +619,14 @@ EOF
         pushd $Android_VENDOR_SDK
         source build/envsetup.sh
         lunch $vendor_lunch
-        export BUILD_NUMBER=$build_number
-        PRODUCT_BUILDING_GRF=true BOARD_AVB_ENABLE=true make dist
+        $(_rkbuild_export_grf_env)
+        make dist
         cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
         ./mkimage.sh
         rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
         popd
 EOF
     fi
-
-
 
     # wait all build
     wait
