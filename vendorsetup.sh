@@ -98,7 +98,7 @@ _rkbuild_wait_pid_check_fail() {
 
 function rkbuild_usage() {
     echo "Usage: $0 { setup | reset | status | pathmod | build | help }"
-    echo "- setup"
+    echo "- setup { -d <kernel_dts> -l <vendor_lunch> -f <build_number> -p <vendor_sdk_path> }"
     echo "    Setup the Android_VENDOR_SDK software link"
     echo "- reset"
     echo "    Reset the Android_VENDOR_SDK software link"
@@ -324,7 +324,35 @@ function rkbuild_pathmod() {
 }
 
 function rkbuild_setup() {
-    local sdk_path="$1"
+    local kernel_dts=""
+    local vendor_lunch=""
+    local build_number=""
+    local sdk_path=""
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -d|--dts)
+                kernel_dts="$2"
+                shift 2
+                ;;
+            -l|--lunch)
+                vendor_lunch="$2"
+                shift 2
+                ;;
+            -f|--fingerprint)
+                build_number="$2"
+                shift 2
+                ;;
+            -p|--path)
+                sdk_path="$2"
+                shift 2
+                ;;
+            *)
+                _rkbuild_log_error "未知参数: $1"
+                return 1
+                ;;
+        esac
+    done
 
     if [[ -z "$sdk_path" ]]; then
         printf "请输入Android_VENDOR_SDK的目录(例如: /home/hcq/4_Android14_0409): "
@@ -339,30 +367,33 @@ function rkbuild_setup() {
         return 1
     fi
 
-    _rkbuild_run_in_vnd <<EOF
-    pushd "$sdk_path" > /dev/null || return 1
-    if [[ -f build/envsetup.sh ]]; then
-        source build/envsetup.sh
-        _rkbuild_log_warn "Android_VENDOR_SDK 可选 lunch 项目如下: "
-        print_lunch_menu
-    else
-        _rkbuild_log_error "错误：未找到 $sdk_path/build/envsetup.sh"
+    if [[ -z "$vendor_lunch" ]]; then
+        _rkbuild_run_in_vnd <<EOF
+        pushd "$sdk_path" > /dev/null || return 1
+        if [[ -f build/envsetup.sh ]]; then
+            source build/envsetup.sh
+            _rkbuild_log_warn "Android_VENDOR_SDK 可选 lunch 项目如下: "
+            print_lunch_menu
+        else
+            _rkbuild_log_error "错误：未找到 $sdk_path/build/envsetup.sh"
+            popd > /dev/null
+            return 1
+        fi
         popd > /dev/null
-        return 1
-    fi
-    popd > /dev/null
 EOF
 
-    printf "请输入Android_VENDOR_SDK的lunch选项(例如: rk3588_u-user): "
-    read -e vendor_lunch
-
-    if [ -z "$vendor_lunch" ]; then
-        _rkbuild_log_error "Please input vendor_lunch"
-        return 1
+        printf "请输入Android_VENDOR_SDK的lunch选项(例如: rk3588_u-user): "
+        read -e vendor_lunch
+        if [[ -z "$vendor_lunch" ]]; then
+            _rkbuild_log_error "Please input vendor_lunch"
+            return 1
+        fi
     fi
 
-    printf "需要指定build number? (回车自动生成, 或直接输入需要的build number): "
-    read -e build_number
+    if [[ -z "$build_number" ]]; then
+        printf "需要指定build number? (回车自动生成, 或直接输入需要的build number): "
+        read -e build_number
+    fi
 
     if [ -z "$build_number" ]; then
         build_number=$(date +"%Y%m")
@@ -423,8 +454,10 @@ EOF
 EOF
 
     local current_dts=$(_rkbuild_load_config "kernel_dts")
-    printf "当前 PRODUCT_KERNEL_DTS=$current_dts, 若需要修改DTS请输入, 回车将使用默认值: "
-    read -e kernel_dts
+    if [[ -z "$kernel_dts" ]]; then
+        printf "当前 PRODUCT_KERNEL_DTS=$current_dts, 若需要修改DTS请输入, 回车将使用默认值: "
+        read -e kernel_dts
+    fi
     if [[ -n "$kernel_dts" && "$kernel_dts" != "$current_dts" ]]; then
         _rkbuild_save_config "kernel_dts" "$kernel_dts"
     fi
@@ -440,7 +473,7 @@ EOF
     _rkbuild_save_config "product_api_level" "$product_api_level"
     _rkbuild_save_config "build_id" "$build_id"
     _rkbuild_save_config "super_partition_size" "$super_partition_size"
-    _rkbuild_save_config "build_number" $build_number
+    _rkbuild_save_config "build_number" "$build_number"
     _rkbuild_save_config "symlink_cache" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/.symlinks_cache"
     _rkbuild_save_config "grf_output" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product"
     _rkbuild_save_config "dist_direc" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product/dist"
@@ -670,7 +703,8 @@ EOF
 function rkbuild() {
     case "$1" in
         setup)
-            rkbuild_setup "$2"
+            shift
+            rkbuild_setup "$@"
             ;;
         reset)
             rkbuild_reset
