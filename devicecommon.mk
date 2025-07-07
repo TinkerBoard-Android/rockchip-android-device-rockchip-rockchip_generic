@@ -86,8 +86,7 @@ PRODUCT_PACKAGES += ExactCalculator \
     wakeup-alarmalign-whitelist.xml \
     librockchipxxx
 
-# TODO confirm HWC w/h GSI
-# TARGET_SYSTEM_PROP += device/rockchip/common/build/rockchip/rksdk.prop
+TARGET_SYSTEM_PROP += $(ROCKCHIP_GENERIC_MODULE_PATH)/configs/rksdk.prop
 
 ifeq ($(strip $(BUILD_WITH_GO_OPT)), true)
     PRODUCT_PACKAGES += Launcher3QuickStepGo
