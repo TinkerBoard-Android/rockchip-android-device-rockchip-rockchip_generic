@@ -29,6 +29,7 @@ $(warning Final select $(PRODUCT_SELECTED_GMS_VAR) and $(PRODUCT_SELECTED_MAINLI
 # Base gms bundle
 $(call inherit-product, vendor/gms_express/products/$(PRODUCT_SELECTED_GMS_VAR).mk)
 
+MAINLINE_INCLUDE_ALL_OPTIONAL_MODULES := true
 # Mainline modules
 $(call inherit-product, vendor/partner_modules/build/$(PRODUCT_SELECTED_MAINLINE_VAR).mk)
 # add this for zerotouch warpper.
