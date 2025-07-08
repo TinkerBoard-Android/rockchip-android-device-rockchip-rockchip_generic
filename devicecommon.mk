@@ -103,14 +103,6 @@ endif
 
 PRODUCT_PACKAGES += AvatarPicker
 
-ifneq ($(strip $(BUILD_WITH_GOOGLE_GMS_EXPRESS)),true)
-PRODUCT_PACKAGES += Music \
-    WallpaperPicker
-
-$(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/rockchip_apps.mk)
-endif
-
-
 ifneq (,$(filter userdebug eng,$(TARGET_BUILD_VARIANT)))
 PRODUCT_DEFAULT_PROPERTY_OVERRIDES += \
     ro.logd.kernel=1

@@ -46,7 +46,7 @@ $(warning ****************************************)
 $(error Please note that all your apps MUST be able to get permissions, Otherwise android cannot boot!)
 $(warning After confirming your apps, please remove the above error line!)
 $(warning ****************************************)
-endif # user build
-endif # GMS Express
+endif # TARGET_BUILD_VARIANT
+endif # BUILD_WITH_GOOGLE_GMS_EXPRESS
 
-endif
+endif # BUILD_WITH_GOOGLE_MARKET
