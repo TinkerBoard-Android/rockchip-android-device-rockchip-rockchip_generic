@@ -16,7 +16,7 @@
 
 PRODUCT_MAKEFILES := \
     $(LOCAL_DIR)/ssi_16_arm64/ssi_16_arm64.mk \
-    $(LOCAL_DIR)/ssi_16_arm64/ssi_16_arm64_go.mk
+    $(LOCAL_DIR)/ssi_16_arm64_go/ssi_16_arm64_go.mk
 
 COMMON_LUNCH_CHOICES := \
     ssi_16_arm64-bp2a-userdebug \

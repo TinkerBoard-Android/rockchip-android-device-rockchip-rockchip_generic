@@ -89,9 +89,11 @@ PRODUCT_PACKAGES += ExactCalculator \
 # TODO confirm HWC w/h GSI
 # TARGET_SYSTEM_PROP += device/rockchip/common/build/rockchip/rksdk.prop
 
-# TODO
-# Go device use Launcher3QuickStepGo
-PRODUCT_PACKAGES += Launcher3QuickStep
+ifeq ($(strip $(BUILD_WITH_GO_OPT)), true)
+    PRODUCT_PACKAGES += Launcher3QuickStepGo
+else
+    PRODUCT_PACKAGES += Launcher3QuickStep
+endif
 
 # PRODUCT_COPY_FILES += \
     device/rockchip/common/rk29-keypad.kl:system/usr/keylayout/rk29-keypad.kl \
