@@ -153,6 +153,8 @@ _rkbuild_export_grf_env() {
     local build_number=$(_rkbuild_load_config "build_number")
     local product_api_level=$(_rkbuild_load_config "product_api_level")
     local super_partition_size=$(_rkbuild_load_config "super_partition_size")
+    local build_with_google_market=$(_rkbuild_load_config "build_with_google_market")
+    local build_with_google_gms_express=$(_rkbuild_load_config "build_with_google_gms_express")
 
     cat <<EOF
 export BUILD_NUMBER=$build_number
@@ -163,6 +165,8 @@ export BOARD_USES_AB_IMAGE=true
 export BOARD_BUILD_GKI_OVERRIDE=true
 export PRODUCT_SHIPPING_API_LEVEL_OVERRIDE=$product_api_level
 export BOARD_SUPER_PARTITION_SIZE_OVERRIDE=$super_partition_size
+export BUILD_WITH_GOOGLE_MARKET_OVERRIDE=$build_with_google_market
+export BUILD_WITH_GOOGLE_GMS_EXPRESS_OVERRIDE=$build_with_google_gms_express
 export BOARD_ROCKCHIP_VEHICLE=false
 EOF
 }
@@ -415,6 +419,8 @@ EOF
     local product_api_level=$(get_build_var PRODUCT_SHIPPING_API_LEVEL)
     local build_id=$(get_build_var BUILD_ID)
     local super_partition_size=$(get_build_var BOARD_SUPER_PARTITION_SIZE)
+    local build_with_google_market=$(get_build_var BUILD_WITH_GOOGLE_MARKET)
+    local build_with_google_gms_express=$(get_build_var BUILD_WITH_GOOGLE_GMS_EXPRESS)
 
     if [[ -z $system_product || -z $system_variant ]]; then
         _rkbuild_log_error "Please setup the environment for your product first, such as:"
@@ -428,6 +434,20 @@ EOF
         _rkbuild_log_warn "👉 请确保两者均为 user/userdebug/eng 中的相同项"
         return 1
     fi
+
+    _rkbuild_save_config "system_lunch" "$system_product-$system_release-$system_variant"
+    _rkbuild_save_config "system_product" "$system_product"
+    _rkbuild_save_config "system_variant" "$system_variant"
+    _rkbuild_save_config "system_release" "$system_release"
+    _rkbuild_save_config "vendor_lunch" "$vendor_lunch"
+    _rkbuild_save_config "vendor_product" "${vendor_lunch%%-*}"
+    _rkbuild_save_config "vendor_variant" "${vendor_lunch##*-}"
+    _rkbuild_save_config "platform_version" "Android$platform_version"
+    _rkbuild_save_config "product_api_level" "$product_api_level"
+    _rkbuild_save_config "build_id" "$build_id"
+    _rkbuild_save_config "super_partition_size" "$super_partition_size"
+    _rkbuild_save_config "build_with_google_market" "$build_with_google_market"
+    _rkbuild_save_config "build_with_google_gms_express" "$build_with_google_gms_express"
 
     _rkbuild_run_in_vnd <<EOF
     pushd $sdk_path
@@ -462,17 +482,6 @@ EOF
         _rkbuild_save_config "kernel_dts" "$kernel_dts"
     fi
 
-    _rkbuild_save_config "system_lunch" "$system_product-$system_release-$system_variant"
-    _rkbuild_save_config "system_product" "$system_product"
-    _rkbuild_save_config "system_variant" "$system_variant"
-    _rkbuild_save_config "system_release" "$system_release"
-    _rkbuild_save_config "vendor_lunch" "$vendor_lunch"
-    _rkbuild_save_config "vendor_product" "${vendor_lunch%%-*}"
-    _rkbuild_save_config "vendor_variant" "${vendor_lunch##*-}"
-    _rkbuild_save_config "platform_version" "Android$platform_version"
-    _rkbuild_save_config "product_api_level" "$product_api_level"
-    _rkbuild_save_config "build_id" "$build_id"
-    _rkbuild_save_config "super_partition_size" "$super_partition_size"
     _rkbuild_save_config "build_number" "$build_number"
     _rkbuild_save_config "symlink_cache" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/.symlinks_cache"
     _rkbuild_save_config "grf_output" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product"
