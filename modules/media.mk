@@ -22,3 +22,7 @@ PRODUCT_PACKAGES += \
     librtmem     \
     librockit    \
     libmpp
+
+# Rockit configs
+PRODUCT_PACKAGES += \
+    configs_rockit_bundle
