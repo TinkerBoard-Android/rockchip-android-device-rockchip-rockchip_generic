@@ -109,6 +109,7 @@ PRODUCT_PACKAGES += \
     io \
     media-ctl \
     v4l2-ctl \
+    busybox
 
 endif
 
