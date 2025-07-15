@@ -18,6 +18,7 @@ ifeq ($(strip $(BUILD_WITH_GOOGLE_MARKET)), true)
 # RKPD
 PRODUCT_PRODUCT_PROPERTIES += \
     remote_provisioning.enable_rkpd=true \
+    remote_provisioning.tee.rkp_only=true \
     remote_provisioning.hostname=remoteprovisioning.googleapis.com
 
 PRODUCT_SYSTEM_PROPERTIES += \
