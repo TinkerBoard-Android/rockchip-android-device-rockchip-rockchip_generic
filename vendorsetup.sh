@@ -484,9 +484,7 @@ EOF
 
     _rkbuild_save_config "build_number" "$build_number"
     _rkbuild_save_config "symlink_cache" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/.symlinks_cache"
-    _rkbuild_save_config "grf_output" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product"
-    _rkbuild_save_config "dist_direc" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product/dist"
-    _rkbuild_save_config "images_dir" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/IMAGE/GRF/$system_product/$vendor_lunch"
+    _rkbuild_save_config "images_dir" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/rockdev/Image-${vendor_lunch%%-*}"
 
     _rkbuild_parse_rk_modules_paths
     _rkbuild_setup_symlinks
@@ -498,23 +496,24 @@ function rkbuild_merge() {
     _check_build_envsetup || return 1
     _rkbuild_check_file_exists "$CONFIG_FILE"
 
+    local Android_SYSTEM_SDK=$(_rkbuild_load_config "Android_SYSTEM_SDK")
+    local Android_VENDOR_SDK=$(_rkbuild_load_config "Android_VENDOR_SDK")
     local system_product=$(_rkbuild_load_config "system_product")
     local vendor_product=$(_rkbuild_load_config "vendor_product")
     local build_number=$(_rkbuild_load_config "build_number")
-    local DIST_DIR=$(_rkbuild_load_config "dist_direc")
     local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
 
     _rkbuild_log_warn "Starting merge images"
 
-    _rkbuild_check_file_exists "$DIST_DIR/$system_product-target_files-$build_number-system.zip" || return 1
-    _rkbuild_check_file_exists "$DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip" || return 1
+    _rkbuild_check_file_exists "$Android_SYSTEM_SDK/out/dist/$system_product-target_files-$build_number.zip" || return 1
+    _rkbuild_check_file_exists "$Android_VENDOR_SDK/out/dist/$vendor_product-target_files-$build_number.zip" || return 1
 
     out/host/linux-x86/bin/merge_target_files \
-        --framework-target-files "$DIST_DIR/$system_product-target_files-$build_number-system.zip" \
-        --vendor-target-files "$DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip" \
-        --output-target-files "$DIST_DIR/$system_product-target_files-merged.zip" \
-        --output-img "$DIST_DIR/$system_product-images-merged-fastboot.zip" \
-        --output-ota "$DIST_DIR/$system_product-ota-merged.zip" \
+        --framework-target-files "$Android_SYSTEM_SDK/out/dist/$system_product-target_files-$build_number.zip" \
+        --vendor-target-files "$Android_VENDOR_SDK/out/dist/$vendor_product-target_files-$build_number.zip" \
+        --output-target-files "$IMAGES_DIR/$system_product-target_files-merged.zip" \
+        --output-img "$IMAGES_DIR/$system_product-images-merged-fastboot.zip" \
+        --output-ota "$IMAGES_DIR/$system_product-ota-merged.zip" \
         --allow-duplicate-apkapex-keys -v \
         --output-super "$IMAGES_DIR/super.img"
 }
@@ -524,13 +523,12 @@ function rkbuild_mkupdate() {
 
     local platform_soc=$(_rkbuild_load_config "platform_soc")
     local system_product=$(_rkbuild_load_config "system_product")
-    local DIST_DIR=$(_rkbuild_load_config "dist_direc")
     local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
     local PACK_TOOL_DIR=RKTools/linux/Linux_Pack_Firmware
 
     _rkbuild_log_warn "Starting pack update.img"
 
-    local fb_zip_file="$DIST_DIR/$system_product-images-merged-fastboot.zip"
+    local fb_zip_file="$IMAGES_DIR/$system_product-images-merged-fastboot.zip"
     _rkbuild_check_file_exists "$fb_zip_file" || return 1
 
     skip_files=("uboot.img" "resource.img")
@@ -570,12 +568,8 @@ function rkbuild_build() {
     local build_number=$(_rkbuild_load_config "build_number")
     local kernel_dts=$(_rkbuild_load_config "kernel_dts")
     local uboot_config=$(_rkbuild_load_config "uboot_config")
-    local GRF_IMAGE_PATH=$(_rkbuild_load_config "grf_output")
-    local DIST_DIR=$(_rkbuild_load_config "dist_direc")
     local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
 
-    _rkbuild_create_dir "$GRF_IMAGE_PATH"
-    _rkbuild_create_dir "$DIST_DIR"
     _rkbuild_create_dir "$IMAGES_DIR"
 
     unset BUILD_NUMBER
@@ -620,7 +614,6 @@ function rkbuild_build() {
             pushd $Android_SYSTEM_SDK
             _rkbuild_clean_file "$Android_SYSTEM_SDK/out/dist"
             make dist || exit 1
-            cp -af out/dist/$system_product-target_files-$build_number.zip $DIST_DIR/$system_product-target_files-$build_number-system.zip
             popd
         ) &
         pid_ssi=$!
@@ -649,18 +642,17 @@ EOF
         _rkbuild_log_warn "等待 uboot 构建完成（如果有）..."
         _rkbuild_wait_pid_check_fail pid_uboot status_uboot "uboot"
 
-       _rkbuild_log_warn "Starting joint build: kernel + vendor"
-       _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
-       _rkbuild_run_in_vnd <<EOF
-       pushd $Android_VENDOR_SDK
-       source build/envsetup.sh
-       lunch $vendor_lunch
-       $(_rkbuild_export_grf_env)
-       ./build.sh -CKAd $kernel_dts || exit 1
-       cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
-       ./mkimage.sh
-       rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
-       popd
+        _rkbuild_log_warn "Starting joint build: kernel + vendor"
+        _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
+        _rkbuild_run_in_vnd <<EOF
+        pushd $Android_VENDOR_SDK
+        source build/envsetup.sh
+        lunch $vendor_lunch
+        $(_rkbuild_export_grf_env)
+        ./build.sh -CKAd $kernel_dts || exit 1
+        ./mkimage.sh
+        rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
+        popd
 EOF
         status_kernel=$?
         status_vendor=$status_kernel
@@ -695,7 +687,6 @@ EOF
         lunch $vendor_lunch
         $(_rkbuild_export_grf_env)
         make dist || exit 1
-        cp -af out/dist/$vendor_product-target_files-$build_number.zip $DIST_DIR/$vendor_product-target_files-$build_number-vendor.zip
         ./mkimage.sh
         rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
         popd
