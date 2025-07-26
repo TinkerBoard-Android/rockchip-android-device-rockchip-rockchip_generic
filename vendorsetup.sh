@@ -558,6 +558,35 @@ function rkbuild_build() {
     _rkbuild_check_file_exists "$CONFIG_FILE"
     _check_build_envsetup || return 1
 
+    if [[ $# -eq 0 ]]; then
+        _rkbuild_log_warn "请选择要编译的组件(用空格分隔，支持多选):"
+        echo "1) uboot"
+        echo "2) kernel"
+        echo "3) ssi"
+        echo "4) vendor"
+        echo "5) all"
+        read -p "请输入编译组件的编号或字符串(例如: 1 或 uboot): " input
+
+        declare -a components=()
+        for choice in $input; do
+            case "$choice" in
+                1|uboot) components+=("uboot") ;;
+                2|kernel) components+=("kernel") ;;
+                3|ssi) components+=("ssi") ;;
+                4|vendor) components+=("vendor") ;;
+                5|all) components=("all"); break ;;
+                *) _rkbuild_log_error "⚠️ 无效选项: $choice"; ;;
+            esac
+        done
+
+        if [[ ${#components[@]} -eq 0 ]]; then
+            _rkbuild_log_error "❌ 未选择有效编译组件，退出"
+            return 1
+        fi
+
+        set -- "${components[@]}"
+    fi
+
     local Android_SYSTEM_SDK=$(_rkbuild_load_config "Android_SYSTEM_SDK")
     local Android_VENDOR_SDK=$(_rkbuild_load_config "Android_VENDOR_SDK")
     local kernel_path=$(_rkbuild_load_config "kernel_path")
@@ -699,6 +728,16 @@ EOF
     _rkbuild_wait_pid_check_fail pid_vendor status_vendor "vendor"
     _rkbuild_wait_pid_check_fail pid_ssi status_ssi "ssi"
 }
+
+_rkbuild_build_completions() {
+    local cur prev opts
+    COMPREPLY=()
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    opts="uboot kernel ssi vendor all"
+    COMPREPLY=( $(compgen -W "${opts}" -- "$cur") )
+}
+
+complete -F _rkbuild_build_completions rkbuild_build
 
 function rkbuild() {
     case "$1" in
