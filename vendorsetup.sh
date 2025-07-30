@@ -515,6 +515,7 @@ function rkbuild_merge() {
         --output-img "$IMAGES_DIR/$system_product-images-merged-fastboot.zip" \
         --output-ota "$IMAGES_DIR/$system_product-ota-merged.zip" \
         --allow-duplicate-apkapex-keys -v \
+        --rebuild-sepolicy \
         --output-super "$IMAGES_DIR/super.img"
 }
 
