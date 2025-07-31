@@ -422,6 +422,12 @@ EOF
     local build_with_google_market=$(get_build_var BUILD_WITH_GOOGLE_MARKET)
     local build_with_google_gms_express=$(get_build_var BUILD_WITH_GOOGLE_GMS_EXPRESS)
 
+    local product_brand=$(get_build_var PRODUCT_BRAND)
+    local target_device=$(get_build_var TARGET_DEVICE)
+    local build_version_tags=$(get_build_var BUILD_VERSION_TAGS)
+    local build_fingerprint="${product_brand}/${system_product}/${target_device}:${platform_version}/${build_id}/${build_number}:${system_variant}/${build_version_tags}"
+    local bts_zip_file_name="${product_brand}~${system_product}~${target_device}~${platform_version}~${build_id}~${build_number}~${system_variant}~${build_version_tags}"
+
     if [[ -z $system_product || -z $system_variant ]]; then
         _rkbuild_log_error "Please setup the environment for your product first, such as:"
         _rkbuild_log_warn "source build/envsetup.sh"
@@ -448,6 +454,8 @@ EOF
     _rkbuild_save_config "super_partition_size" "$super_partition_size"
     _rkbuild_save_config "build_with_google_market" "$build_with_google_market"
     _rkbuild_save_config "build_with_google_gms_express" "$build_with_google_gms_express"
+    _rkbuild_save_config "build_fingerprint" "$build_fingerprint"
+    _rkbuild_save_config "bts_zip_file_name" "$bts_zip_file_name"
 
     _rkbuild_run_in_vnd <<EOF
     pushd $sdk_path
@@ -553,6 +561,51 @@ function rkbuild_mkupdate() {
     cd $PACK_TOOL_DIR/rockdev && ./mkupdate.sh $platform_soc Image && cd -
     mv -f $PACK_TOOL_DIR/rockdev/update.img $IMAGES_DIR/
     rm -rf $PACK_TOOL_DIR/rockdev/Image
+}
+
+function rkbuild_mkbts() {
+    local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
+    local bts_zip_file_name=$(_rkbuild_load_config "bts_zip_file_name")
+
+    local bts_images=("boot.img" "dtbo.img" "init_boot.img" "misc.img" "super.img" "vbmeta.img" "vendor_boot.img" "vendor_boot-debug.img")
+
+    if [[ -z "$IMAGES_DIR" || ! -d "$IMAGES_DIR" ]]; then
+        _rkbuild_log_error "Image directory not found or not set: $IMAGES_DIR"
+        return 1
+    fi
+
+    pushd "$IMAGES_DIR" > /dev/null
+    rm -rf "${bts_zip_file_name}.zip" && mkdir -p "${bts_zip_file_name}"
+
+    local missing_images=()
+    for img in "${bts_images[@]}"; do
+        if [[ -f "$img" ]]; then
+            cp "$img" "$bts_zip_file_name/"
+        else
+            _rkbuild_log_warn "Missing image: $img"
+            missing_images+=("$img")
+        fi
+    done
+
+    if [[ ${#missing_images[@]} -ne 0 ]]; then
+        _rkbuild_log_error "Some images are missing: ${missing_images[*]}"
+        rm -rf "$bts_zip_file_name"
+        popd > /dev/null
+        return 1
+    fi
+
+    zip -rq "${bts_zip_file_name}.zip" "$bts_zip_file_name"
+
+    if [[ $? -eq 0 ]]; then
+        _rkbuild_log_info "✅ BTS images packaged and zipped at: ${IMAGES_DIR}/${bts_zip_file_name}.zip"
+        rm -rf "$bts_zip_file_name"
+    else
+        _rkbuild_log_error "❌ Failed to create zip: ${IMAGES_DIR}/${bts_zip_file_name}.zip"
+        popd > /dev/null
+        return 1
+    fi
+
+    popd > /dev/null
 }
 
 function rkbuild_build() {
@@ -767,6 +820,9 @@ function rkbuild() {
             for component in "$@"; do
                 rkbuild_build "$component"
             done
+            ;;
+        mkbts)
+            rkbuild_mkbts
             ;;
         help|*)
             rkbuild_usage
