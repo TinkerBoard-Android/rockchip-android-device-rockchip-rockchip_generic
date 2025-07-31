@@ -61,6 +61,9 @@ PRODUCT_PACKAGES += \
     android.hidl.memory@1.0-impl \
     android.hidl.allocator@1.0-service
 
+PRODUCT_INSTALL_DEBUG_POLICY_TO_SYSTEM_EXT := true
+PRODUCT_PACKAGES += system_ext_userdebug_plat_sepolicy.cil
+
 # TODO check
 #PRODUCT_PRODUCT_PROPERTIES += \
 #   rt_retriever_enable=1
