@@ -516,15 +516,30 @@ function rkbuild_merge() {
     _rkbuild_check_file_exists "$Android_SYSTEM_SDK/out/dist/$system_product-target_files-$build_number.zip" || return 1
     _rkbuild_check_file_exists "$Android_VENDOR_SDK/out/dist/$vendor_product-target_files-$build_number.zip" || return 1
 
-    out/host/linux-x86/bin/merge_target_files \
-        --framework-target-files "$Android_SYSTEM_SDK/out/dist/$system_product-target_files-$build_number.zip" \
-        --vendor-target-files "$Android_VENDOR_SDK/out/dist/$vendor_product-target_files-$build_number.zip" \
-        --output-target-files "$IMAGES_DIR/$system_product-target_files-merged.zip" \
-        --output-img "$IMAGES_DIR/$system_product-images-merged-fastboot.zip" \
-        --output-ota "$IMAGES_DIR/$system_product-ota-merged.zip" \
-        --allow-duplicate-apkapex-keys -v \
-        --rebuild-sepolicy \
-        --output-super "$IMAGES_DIR/super.img"
+    local MERGE_CMD=(
+        out/host/linux-x86/bin/merge_target_files \
+            --framework-target-files "$Android_SYSTEM_SDK/out/dist/$system_product-target_files-$build_number.zip" \
+            --vendor-target-files "$Android_VENDOR_SDK/out/dist/$vendor_product-target_files-$build_number.zip" \
+            --output-target-files "$IMAGES_DIR/$system_product-target_files-merged.zip" \
+            --output-img "$IMAGES_DIR/$system_product-images-merged-fastboot.zip" \
+            --allow-duplicate-apkapex-keys -v \
+            --rebuild-sepolicy \
+            --output-super "$IMAGES_DIR/super.img"
+    )
+
+    if [[ "$1" == "ota" ]]; then
+        MERGE_CMD+=(
+            --output-ota "$IMAGES_DIR/$system_product-ota-merged.zip"
+        )
+    fi
+
+    "${MERGE_CMD[@]}"
+
+    if [[ $? -eq 0 ]]; then
+        _rkbuild_log_info "Merge finished successfully in [$1] mode"
+    else
+        _rkbuild_log_error "Merge failed in [$1] mode"
+    fi
 }
 
 function rkbuild_mkupdate() {
