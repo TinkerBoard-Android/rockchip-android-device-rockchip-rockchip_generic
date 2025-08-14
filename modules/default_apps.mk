@@ -1,19 +1,21 @@
-ifneq ($(strip $(BUILD_WITH_GOOGLE_MARKET)), true)
-PRODUCT_PACKAGES += \
+ifeq ($(strip $(BUILD_WITH_GOOGLE_MARKET)), true)
+  ifeq ($(strip $(BUILD_WITH_GO_OPT)), true)
+    PRODUCT_PACKAGES += RockchipOverlayNetworkStack_GMS_Go
+  else
+    PRODUCT_PACKAGES += RockchipOverlayNetworkStack_GMS
+  endif
+else
+  PRODUCT_PACKAGES += \
     Chromium \
-    PartnerBookmarksProvider \
-
-PRODUCT_PACKAGES += \
-    RKDeviceTest \
     Lightning \
     LiveWallpapersPicker \
-    RkVideoPlayer \
-    RkExplorer \
-    StressTest \
-    RKUpdateService
-
-PRODUCT_PACKAGES += \
     Music \
+    PartnerBookmarksProvider \
+    RKDeviceTest \
+    RKUpdateService \
+    RkExplorer \
+    RkVideoPlayer \
+    RockchipOverlayNetworkStack_AOSP \
+    StressTest \
     WallpaperPicker
-
 endif
