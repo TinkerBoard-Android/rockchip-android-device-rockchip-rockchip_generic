@@ -331,6 +331,7 @@ function rkbuild_setup() {
     local kernel_dts=""
     local vendor_lunch=""
     local build_number=""
+    local build_thread="-j16"
     local sdk_path=""
 
     while [[ $# -gt 0 ]]; do
@@ -345,6 +346,10 @@ function rkbuild_setup() {
                 ;;
             -f|--fingerprint)
                 build_number="$2"
+                shift 2
+                ;;
+            -j|--job)
+                build_thread="-j$2"
                 shift 2
                 ;;
             -p|--path)
@@ -491,6 +496,7 @@ EOF
     fi
 
     _rkbuild_save_config "build_number" "$build_number"
+    _rkbuild_save_config "build_thread" "$build_thread"
     _rkbuild_save_config "symlink_cache" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/.symlinks_cache"
     _rkbuild_save_config "images_dir" "$(_rkbuild_load_config "Android_SYSTEM_SDK")/rockdev/Image-${vendor_lunch%%-*}"
 
@@ -664,6 +670,7 @@ function rkbuild_build() {
     local system_product=$(_rkbuild_load_config "system_product")
     local vendor_product=$(_rkbuild_load_config "vendor_product")
     local build_number=$(_rkbuild_load_config "build_number")
+    local build_thread=$(_rkbuild_load_config "build_thread")
     local kernel_dts=$(_rkbuild_load_config "kernel_dts")
     local uboot_config=$(_rkbuild_load_config "uboot_config")
     local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
@@ -711,7 +718,7 @@ function rkbuild_build() {
             _rkbuild_log_warn "Starting build ssi..."
             pushd $Android_SYSTEM_SDK
             _rkbuild_clean_file "$Android_SYSTEM_SDK/out/dist"
-            make dist || exit 1
+            make dist "$build_thread" || exit 1
             popd
         ) &
         pid_ssi=$!
@@ -747,7 +754,7 @@ EOF
         source build/envsetup.sh
         lunch $vendor_lunch
         $(_rkbuild_export_grf_env)
-        ./build.sh -CKAd $kernel_dts || exit 1
+        ./build.sh -CKAd $kernel_dts "$build_thread" || exit 1
         ./mkimage.sh
         rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
         popd
@@ -762,7 +769,7 @@ EOF
             source build/envsetup.sh
             lunch $vendor_lunch
             $(_rkbuild_export_grf_env)
-            ./build.sh -CKd $kernel_dts || exit 1
+            ./build.sh -CKd $kernel_dts "$build_thread" || exit 1
             cp -af "$kernel_path/resource.img" "$IMAGES_DIR/"
             cp -af "out/target/product/$vendor_product/vendor_boot.img" "$IMAGES_DIR/"
             cp -af "out/target/product/$vendor_product/vendor_boot-debug.img" "$IMAGES_DIR/"
@@ -784,7 +791,7 @@ EOF
         source build/envsetup.sh
         lunch $vendor_lunch
         $(_rkbuild_export_grf_env)
-        make dist || exit 1
+        make dist "$build_thread" || exit 1
         ./mkimage.sh
         rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
         popd
