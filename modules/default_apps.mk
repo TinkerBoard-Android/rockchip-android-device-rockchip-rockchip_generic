@@ -7,7 +7,6 @@ ifeq ($(strip $(BUILD_WITH_GOOGLE_MARKET)), true)
 else
   PRODUCT_PACKAGES += \
     Chromium \
-    Lightning \
     LiveWallpapersPicker \
     Music \
     PartnerBookmarksProvider \
