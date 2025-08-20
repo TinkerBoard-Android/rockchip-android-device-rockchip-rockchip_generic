@@ -331,7 +331,7 @@ function rkbuild_setup() {
     local kernel_dts=""
     local vendor_lunch=""
     local build_number=""
-    local build_thread="-j16"
+    local build_thread="16"
     local sdk_path=""
 
     while [[ $# -gt 0 ]]; do
@@ -349,7 +349,7 @@ function rkbuild_setup() {
                 shift 2
                 ;;
             -j|--job)
-                build_thread="-j$2"
+                build_thread="$2"
                 shift 2
                 ;;
             -p|--path)
@@ -718,7 +718,7 @@ function rkbuild_build() {
             _rkbuild_log_warn "Starting build ssi..."
             pushd $Android_SYSTEM_SDK
             _rkbuild_clean_file "$Android_SYSTEM_SDK/out/dist"
-            make dist "$build_thread" || exit 1
+            make dist "-j$build_thread" || exit 1
             popd
         ) &
         pid_ssi=$!
@@ -754,7 +754,7 @@ EOF
         source build/envsetup.sh
         lunch $vendor_lunch
         $(_rkbuild_export_grf_env)
-        ./build.sh -CKAd $kernel_dts "$build_thread" || exit 1
+        ./build.sh -CKAd $kernel_dts "-J$build_thread" || exit 1
         ./mkimage.sh
         rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
         popd
@@ -769,7 +769,7 @@ EOF
             source build/envsetup.sh
             lunch $vendor_lunch
             $(_rkbuild_export_grf_env)
-            ./build.sh -CKd $kernel_dts "$build_thread" || exit 1
+            ./build.sh -CKd $kernel_dts "-J$build_thread" || exit 1
             cp -af "$kernel_path/resource.img" "$IMAGES_DIR/"
             cp -af "out/target/product/$vendor_product/vendor_boot.img" "$IMAGES_DIR/"
             cp -af "out/target/product/$vendor_product/vendor_boot-debug.img" "$IMAGES_DIR/"
@@ -791,7 +791,7 @@ EOF
         source build/envsetup.sh
         lunch $vendor_lunch
         $(_rkbuild_export_grf_env)
-        make dist "$build_thread" || exit 1
+        make dist "-j$build_thread" || exit 1
         ./mkimage.sh
         rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
         popd
