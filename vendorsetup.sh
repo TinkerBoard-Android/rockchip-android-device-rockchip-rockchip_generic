@@ -10,7 +10,8 @@ export RKBUILD_TERM="${TERM:-xterm-256color}"
 export RKBUILD_SHELL="${SHELL:-/bin/bash}"
 
 SOFTWARE_LINK_INCLUDE_LISTS=(
-    #"device/rockchip/rk3588"
+    "device/rockchip/common"
+    "RKTools"
 )
 SOFTWARE_LINK_EXCLUDE_LISTS=(
     "vendor/rockchip/common"
@@ -65,6 +66,18 @@ _rkbuild_clean_file() {
         echo "cleaning dir $1"
         rm -rf $1
     fi
+}
+
+_rkbuild_mandatory_list() {
+    local relative_path=$1
+    shift
+    local list=("$@")
+    for item in "${list[@]}"; do
+        if [[ "$relative_path" == "$item" ]]; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 _rkbuild_check_file_exists() {
@@ -184,7 +197,7 @@ _rkbuild_parse_rk_modules_paths() {
     local Android_SYSTEM_SDK=$(_rkbuild_load_config "Android_SYSTEM_SDK")
     local xml_file="$Android_SYSTEM_SDK/.repo/manifests/include/rk_modules_repository.xml"
 
-    _rkbuild_check_file_exists "$xml_file"
+    _rkbuild_check_file_exists "$xml_file" || return 1
 
     echo "📄 正在解析模块路径: $xml_file"
     local unsorted_paths=()
@@ -234,8 +247,13 @@ _rkbuild_setup_symlinks() {
             rm -f "$link_name"
             _rkbuild_log_info "🔄 删除已存在的软链接: $link_name"
         elif [[ -e "$link_name" ]]; then
-            _rkbuild_log_warn "⚠️ 目标已存在但不是软链接，请检查是否有本地修改未提交: $link_name"
-            continue
+            if _rkbuild_mandatory_list "$relative_path" "${SOFTWARE_LINK_INCLUDE_LISTS[@]}"; then
+                _rkbuild_log_warn "⚠️ 目标已存在但不是软链接，白名单路径强制替换为软链接: $link_name"
+                rm -rf "$link_name"
+            else
+                _rkbuild_log_warn "⚠️ 目标已存在但不是软链接，请检查是否有本地修改未提交: $link_name"
+                continue
+            fi
         fi
 
         mkdir -p "$(dirname "$link_name")"
