@@ -492,6 +492,10 @@ EOF
     local kernel_dts=\$(get_build_var PRODUCT_KERNEL_DTS)
     local clang_version=\$(grep -rn clang- build.sh | grep -o 'clang-[^/]*')
     local kernel_path=\$(get_build_var PRODUCT_KERNEL_PATH)
+
+    if [[ $vendor_lunch =~ "PX30" ]]; then
+        platform_soc="px30"
+    fi
     _rkbuild_save_config "platform_soc" "\$platform_soc"
     _rkbuild_save_config "uboot_config" "\$uboot_config"
     _rkbuild_save_config "kernel_config" "\$kernel_config"
