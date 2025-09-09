@@ -21,10 +21,14 @@ PRODUCT_PRODUCT_PROPERTIES += \
     remote_provisioning.tee.rkp_only=true \
     remote_provisioning.hostname=remoteprovisioning.googleapis.com
 
+# Enable Quick Start Flow in Setup Wizard
+PRODUCT_PRODUCT_PROPERTIES += \
+    setupwizard.feature.enable_quick_start_flow=true
+
 PRODUCT_SYSTEM_PROPERTIES += \
     ro.base_build=noah \
     ro.com.google.clientidbase=$(PRODUCT_MADA_CLIENT_ID)
- 
+
 $(warning Final select $(PRODUCT_SELECTED_GMS_VAR) and $(PRODUCT_SELECTED_MAINLINE_VAR) with $(PRODUCT_MADA_CLIENT_ID))
 
 # Base gms bundle
