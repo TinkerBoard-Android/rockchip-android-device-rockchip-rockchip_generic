@@ -116,6 +116,9 @@ PRODUCT_PACKAGES += \
 
 endif
 
+#for pc_mode
+$(call inherit-product, $(ROCKCHIP_GENERIC_MODULE_PATH)/modules/pc_mode.mk)
+
 # Include stats logging code in LMKD
 TARGET_LMKD_STATS_LOG := true
 # _base_mk_allowed_list :=
