@@ -9,6 +9,8 @@ export RKBUILD_LOGNAME="$LOGNAME"
 export RKBUILD_TERM="${TERM:-xterm-256color}"
 export RKBUILD_SHELL="${SHELL:-/bin/bash}"
 
+BUILD_VERSION="RKR3"
+
 SOFTWARE_LINK_INCLUDE_LISTS=(
     "device/rockchip/common"
     "RKTools"
@@ -351,6 +353,7 @@ function rkbuild_setup() {
     local build_number=""
     local build_thread="16"
     local sdk_path=""
+    local image_patchs="0"
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -374,6 +377,10 @@ function rkbuild_setup() {
                 sdk_path="$2"
                 shift 2
                 ;;
+            -i|--image_patchs)
+                image_patchs="$2"
+                shift 2
+                ;;
             *)
                 _rkbuild_log_error "未知参数: $1"
                 return 1
@@ -395,7 +402,6 @@ function rkbuild_setup() {
     fi
 
     if [[ -z "$vendor_lunch" ]]; then
-        _rkbuild_run_in_vnd <<EOF
         pushd "$sdk_path" > /dev/null || return 1
         if [[ -f build/envsetup.sh ]]; then
             source build/envsetup.sh
@@ -407,7 +413,6 @@ function rkbuild_setup() {
             return 1
         fi
         popd > /dev/null
-EOF
 
         printf "请输入Android_VENDOR_SDK的lunch选项(例如: rk3588_u-user): "
         read -e vendor_lunch
@@ -434,6 +439,7 @@ EOF
 
     _rkbuild_save_config "Android_SYSTEM_SDK" "$ANDROID_BUILD_TOP"
     _rkbuild_save_config "Android_VENDOR_SDK" "$sdk_path"
+    _rkbuild_save_config "image_patchs" "$image_patchs"
 
     local system_product=$(get_build_var TARGET_PRODUCT)
     local system_variant=$(get_build_var TARGET_BUILD_VARIANT)
@@ -496,16 +502,16 @@ EOF
     if [[ $vendor_lunch =~ "PX30" ]]; then
         platform_soc="px30"
     fi
-    _rkbuild_save_config "platform_soc" "\$platform_soc"
-    _rkbuild_save_config "uboot_config" "\$uboot_config"
-    _rkbuild_save_config "kernel_config" "\$kernel_config"
-    _rkbuild_save_config "kernel_dts" "\$kernel_dts"
-    _rkbuild_save_config "clang_version" "\$clang_version"
-    _rkbuild_save_config "kernel_path" "$sdk_path/\$kernel_path"
-    }
+   _rkbuild_save_config "platform_soc" "\$platform_soc"
+   _rkbuild_save_config "uboot_config" "\$uboot_config"
+   _rkbuild_save_config "kernel_config" "\$kernel_config"
+   _rkbuild_save_config "kernel_dts" "\$kernel_dts"
+   _rkbuild_save_config "clang_version" "\$clang_version"
+   _rkbuild_save_config "kernel_path" "$sdk_path/\$kernel_path"
+   }
 
-    setup_vendor
-    popd
+   setup_vendor
+   popd
 EOF
 
     local current_dts=$(_rkbuild_load_config "kernel_dts")
@@ -567,6 +573,7 @@ function rkbuild_merge() {
         _rkbuild_log_info "Merge finished successfully in [$1] mode"
     else
         _rkbuild_log_error "Merge failed in [$1] mode"
+        return 1
     fi
 }
 
@@ -576,7 +583,12 @@ function rkbuild_mkupdate() {
     local platform_soc=$(_rkbuild_load_config "platform_soc")
     local system_product=$(_rkbuild_load_config "system_product")
     local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
+    local IMAGE_PATCHS=$(_rkbuild_load_config "image_patchs")
     local PACK_TOOL_DIR=RKTools/linux/Linux_Pack_Firmware
+    local Android_VENDOR_SDK=$(_rkbuild_load_config "Android_VENDOR_SDK")
+    local vendor_lunch=$(_rkbuild_load_config "vendor_lunch")
+    local vendor_product=$(_rkbuild_load_config "vendor_product")
+    local kernel_dts=$(_rkbuild_load_config "kernel_dts")
 
     _rkbuild_log_warn "Starting pack update.img"
 
@@ -604,6 +616,18 @@ function rkbuild_mkupdate() {
     cd $PACK_TOOL_DIR/rockdev && ./mkupdate.sh $platform_soc Image && cd -
     mv -f $PACK_TOOL_DIR/rockdev/update.img $IMAGES_DIR/
     rm -rf $PACK_TOOL_DIR/rockdev/Image
+
+    if [ $IMAGE_PATCHS -ne 0 ]; then
+        _rkbuild_run_in_vnd << EOF
+        pushd $Android_VENDOR_SDK
+        source build/envsetup.sh
+        lunch $vendor_lunch
+        $(_rkbuild_export_grf_env)
+        cp -rf $IMAGES_DIR/*  $Android_VENDOR_SDK/rockdev/Image-$vendor_product/
+        ./build.sh -p -d $kernel_dts -V $BUILD_VERSION
+        popd
+EOF
+    fi
 }
 
 function rkbuild_mkbts() {
@@ -654,7 +678,7 @@ function rkbuild_mkbts() {
 function rkbuild_build() {
     _rkbuild_check_file_exists "$CONFIG_FILE"
     _check_build_envsetup || return 1
-
+    _rkbuild_log_warn "Starting rkbuild_build..."
     if [[ $# -eq 0 ]]; then
         _rkbuild_log_warn "请选择要编译的组件(用空格分隔，支持多选):"
         echo "1) uboot"
@@ -686,16 +710,23 @@ function rkbuild_build() {
 
     local Android_SYSTEM_SDK=$(_rkbuild_load_config "Android_SYSTEM_SDK")
     local Android_VENDOR_SDK=$(_rkbuild_load_config "Android_VENDOR_SDK")
-    local kernel_path=$(_rkbuild_load_config "kernel_path")
     local system_lunch=$(_rkbuild_load_config "system_lunch")
     local vendor_lunch=$(_rkbuild_load_config "vendor_lunch")
     local system_product=$(_rkbuild_load_config "system_product")
     local vendor_product=$(_rkbuild_load_config "vendor_product")
+    local platform_soc=$(_rkbuild_load_config "platform_soc")
+    local uboot_config=$(_rkbuild_load_config "uboot_config")
+    local kernel_config=$(_rkbuild_load_config "kernel_config")
+    local kernel_dts=$(_rkbuild_load_config "kernel_dts")
+    local kernel_path=$(_rkbuild_load_config "kernel_path")
     local build_number=$(_rkbuild_load_config "build_number")
     local build_thread=$(_rkbuild_load_config "build_thread")
-    local kernel_dts=$(_rkbuild_load_config "kernel_dts")
-    local uboot_config=$(_rkbuild_load_config "uboot_config")
     local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
+
+    if [[ -z "$platform_soc" || -z "$uboot_config" || -z $kernel_config ]]; then
+        _rkbuild_log_error "platform_soc or uboot_config or kernel_config is empty, please run rkbuild_setup first."
+        return 1
+    fi
 
     _rkbuild_create_dir "$IMAGES_DIR"
 
@@ -703,22 +734,132 @@ function rkbuild_build() {
     export BUILD_NUMBER=$build_number
 
     local do_uboot=0 do_kernel=0 do_vendor=0 do_ssi=0 do_all=0
-    local pid_uboot= pid_kernel= pid_vendor= pid_ssi=
-    local status_uboot=0 status_kernel=0 status_vendor=0 status_ssi=0
 
     for component in "$@"; do
         case "$component" in
+            ssi) do_ssi=1 ;;
             uboot) do_uboot=1 ;;
             kernel) do_kernel=1 ;;
             vendor) do_vendor=1 ;;
-            ssi) do_ssi=1 ;;
-            all) do_all=1 ;;
+            all)
+                do_all=1
+                do_ssi=1
+                do_vendor=1
+                do_kernel=1
+                do_uboot=1;;
             *) _rkbuild_log_error "Unknow component: $component"; rkbuild_usage; return 1 ;;
         esac
     done
 
+    if [[ $do_ssi -eq 1 ]]; then
+        _rkbuild_log_warn "Starting build ssi..."
+        _rkbuild_run_in_vnd << EOF
+        pushd "$Android_SYSTEM_SDK"
+        source build/envsetup.sh
+        lunch $system_lunch
+
+        _rkbuild_clean_file "$Android_SYSTEM_SDK/out/dist"
+        $(_rkbuild_export_grf_env)
+        make dist "-j$build_thread"
+        if [ $? -ne 0 ]; then
+            _rkbuild_log_error "Build ssi failed!"
+            popd
+            return 1
+        fi
+
+        echo "Build ssi ok!"
+        popd
+EOF
+    fi
+
+    if [[ $do_uboot -eq 1 ]]; then
+        _rkbuild_log_warn "Starting build u-boot..."
+        _rkbuild_run_in_vnd <<EOF
+        pushd $Android_VENDOR_SDK
+        source build/envsetup.sh
+        $(_rkbuild_export_grf_env)
+        cd u-boot && make clean && make mrproper && make distclean && make $uboot_config && ./make.sh && cd -
+        if [ $? -ne 0 ]; then
+            echo "Build u-boot failed!"
+            popd
+            return 1
+        fi
+        cp -af u-boot/*_loader_*.bin $IMAGES_DIR/MiniLoaderAll.bin
+        cp -af u-boot/uboot.img $IMAGES_DIR/uboot.img
+        if [[ -f "u-boot/trust.img" ]]; then
+            cp -af u-boot/trust.img $IMAGES_DIR/trust.img
+        fi
+
+        echo "Build u-boot ok!"
+        popd
+EOF
+    fi
+
+    if [[ $do_kernel -eq 1 && $do_vendor -eq 1 ]]; then
+        _rkbuild_log_warn "Starting build kernel+vendor..."
+        _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
+
+        _rkbuild_run_in_vnd <<EOF
+        pushd $Android_VENDOR_SDK
+        source build/envsetup.sh
+        lunch $vendor_lunch
+        $(_rkbuild_export_grf_env)
+        ./build.sh -CKAd $kernel_dts -J"$build_thread"
+        if [ $? -ne 0 ]; then
+            echo "Build vendor failed!"
+            popd
+            return 1
+        fi
+        ./mkimage.sh
+        rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
+
+        echo "Build vendor ok!"
+        popd
+EOF
+    elif [[ $do_kernel -eq 1 ]]; then
+        _rkbuild_log_warn "Starting build kernel..."
+        _rkbuild_run_in_vnd <<EOF
+        pushd $Android_VENDOR_SDK
+        source build/envsetup.sh
+        lunch $vendor_lunch
+        $(_rkbuild_export_grf_env)
+        ./build.sh -CKd $kernel_dts -J"$build_thread"
+        if [ $? -ne 0 ]; then
+            echo "Build kernel failed!"
+            popd
+            return 1
+        fi
+        cp -af "$kernel_path/resource.img" "$IMAGES_DIR/"
+        cp -af "out/target/product/$vendor_product/vendor_boot.img" "$IMAGES_DIR/"
+        cp -af "out/target/product/$vendor_product/vendor_boot-debug.img" "$IMAGES_DIR/"
+
+        echo "Build kernel ok!"
+        popd
+EOF
+    elif [[ $do_vendor -eq 1 ]]; then
+        _rkbuild_log_warn "Starting build vendor..."
+        _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
+
+        _rkbuild_run_in_vnd <<EOF
+        pushd $Android_VENDOR_SDK
+        source build/envsetup.sh
+        lunch $vendor_lunch
+        $(_rkbuild_export_grf_env)
+        make dist -j"$build_thread"
+        if [ $? -ne 0 ]; then
+            echo "Build vendor failed!"
+            popd
+            return 1
+        fi
+        ./mkimage.sh
+        rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
+
+        echo "Build vendor ok!"
+        popd
+EOF
+    fi
+
     if [[ $do_all -eq 1 ]]; then
-        rkbuild_build uboot kernel vendor ssi
         if [[ $? -ne 0 ]]; then
             _rkbuild_log_error "❌ some modules build failed. Skipping rkbuild_merge and rkbuild_mkupdate."
             return 1
@@ -733,98 +874,6 @@ function rkbuild_build() {
         rkbuild_mkupdate
         return 0
     fi
-
-    # If ssi requested, build independently
-    if [[ $do_ssi -eq 1 ]]; then
-        (
-            _rkbuild_log_warn "Starting build ssi..."
-            pushd $Android_SYSTEM_SDK
-            _rkbuild_clean_file "$Android_SYSTEM_SDK/out/dist"
-            make dist "-j$build_thread" || exit 1
-            popd
-        ) &
-        pid_ssi=$!
-    fi
-
-    # Start uboot and kernel in background if requested
-    if [[ $do_uboot -eq 1 ]]; then
-        (
-            _rkbuild_log_warn "Starting build u-boot..."
-            _rkbuild_run_in_vnd <<EOF
-            pushd $Android_VENDOR_SDK
-            source build/envsetup.sh
-            cd u-boot && make clean && make mrproper && make distclean && make $uboot_config && ./make.sh && cd - || exit 1
-            cp -af u-boot/*_loader_*.bin $IMAGES_DIR/MiniLoaderAll.bin
-            cp -af u-boot/uboot.img $IMAGES_DIR/uboot.img
-            if [[ -f "u-boot/trust.img" ]]; then
-                cp -af u-boot/trust.img $IMAGES_DIR/trust.img
-            fi
-            popd
-EOF
-        ) &
-        pid_uboot=$!
-    fi
-
-    if [[ $do_kernel -eq 1 && $do_vendor -eq 1 ]]; then
-        _rkbuild_log_warn "等待 uboot 构建完成（如果有）..."
-        _rkbuild_wait_pid_check_fail pid_uboot status_uboot "uboot"
-
-        _rkbuild_log_warn "Starting joint build: kernel + vendor"
-        _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
-        _rkbuild_run_in_vnd <<EOF
-        pushd $Android_VENDOR_SDK
-        source build/envsetup.sh
-        lunch $vendor_lunch
-        $(_rkbuild_export_grf_env)
-        ./build.sh -CKAd $kernel_dts "-J$build_thread" || exit 1
-        ./mkimage.sh
-        rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
-        popd
-EOF
-        status_kernel=$?
-        status_vendor=$status_kernel
-    elif [[ $do_kernel -eq 1 ]]; then
-        (
-            _rkbuild_log_warn "Starting build kernel..."
-            _rkbuild_run_in_vnd <<EOF
-            pushd $Android_VENDOR_SDK
-            source build/envsetup.sh
-            lunch $vendor_lunch
-            $(_rkbuild_export_grf_env)
-            ./build.sh -CKd $kernel_dts "-J$build_thread" || exit 1
-            cp -af "$kernel_path/resource.img" "$IMAGES_DIR/"
-            cp -af "out/target/product/$vendor_product/vendor_boot.img" "$IMAGES_DIR/"
-            cp -af "out/target/product/$vendor_product/vendor_boot-debug.img" "$IMAGES_DIR/"
-            popd
-EOF
-        ) &
-        pid_kernel=$!
-    # Wait for uboot and kernel before building vendor
-    elif [[ $do_vendor -eq 1 ]]; then
-        _rkbuild_log_warn "等待 uboot/kernel 构建完成..."
-
-        _rkbuild_wait_pid_check_fail pid_uboot status_uboot "uboot"
-        _rkbuild_wait_pid_check_fail pid_kernel status_kernel "kernel"
-
-        _rkbuild_log_warn "Starting build vendor..."
-        _rkbuild_clean_file "$Android_VENDOR_SDK/out/dist"
-        _rkbuild_run_in_vnd <<EOF
-        pushd $Android_VENDOR_SDK
-        source build/envsetup.sh
-        lunch $vendor_lunch
-        $(_rkbuild_export_grf_env)
-        make dist "-j$build_thread" || exit 1
-        ./mkimage.sh
-        rsync -a --exclude='super.img' "rockdev/Image-$vendor_product/" "$IMAGES_DIR/"
-        popd
-EOF
-        status_vendor=$?
-    fi
-
-    _rkbuild_wait_pid_check_fail pid_uboot status_uboot "uboot"
-    _rkbuild_wait_pid_check_fail pid_kernel status_kernel "kernel"
-    _rkbuild_wait_pid_check_fail pid_vendor status_vendor "vendor"
-    _rkbuild_wait_pid_check_fail pid_ssi status_ssi "ssi"
 }
 
 _rkbuild_build_completions() {
@@ -877,7 +926,7 @@ function rkbuild() {
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     if [[ $# -eq 0 ]]; then
         rkbuild_usage
-        exit 1
+        return 1
     fi
     rkbuild "$@"
 fi
