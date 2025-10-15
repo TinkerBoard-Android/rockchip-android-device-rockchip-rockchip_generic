@@ -113,7 +113,7 @@ _rkbuild_wait_pid_check_fail() {
 
 function rkbuild_usage() {
     echo "Usage: $0 { setup | reset | status | pathmod | build | help }"
-    echo "- setup { -d <kernel_dts> -l <vendor_lunch> -f <build_number> -p <vendor_sdk_path> }"
+    echo "- setup { -d <kernel_dts> -l <vendor_lunch> -f <build_number> -p <vendor_sdk_path> -j <build_thread> }"
     echo "    Setup the Android_VENDOR_SDK software link"
     echo "- reset"
     echo "    Reset the Android_VENDOR_SDK software link"
@@ -348,12 +348,23 @@ function rkbuild_pathmod() {
 }
 
 function rkbuild_setup() {
+    _check_build_envsetup || return 1
+
     local kernel_dts=""
     local vendor_lunch=""
     local build_number=""
     local build_thread="16"
     local sdk_path=""
     local image_patchs="0"
+
+    if [[ $# -eq 0 ]]; then
+        _rkbuild_log_warn "rkbuild_setup -d <kernel_dts> -l <vendor_lunch> -f <build_number> -p <vendor_sdk_path> -j <build_thread>"
+        read -e -p "按格式输入参数或回车根据提示输入: " command_args
+        if [[ -n "$command_args" ]]; then
+            command_args="${command_args#rkbuild_setup }"
+            eval "set -- $command_args"
+        fi
+    fi
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -434,8 +445,6 @@ function rkbuild_setup() {
     if [[ -f $CONFIG_FILE ]]; then
         rm -f "$CONFIG_FILE"
     fi
-
-    _check_build_envsetup || return 1
 
     _rkbuild_save_config "Android_SYSTEM_SDK" "$ANDROID_BUILD_TOP"
     _rkbuild_save_config "Android_VENDOR_SDK" "$sdk_path"
@@ -676,8 +685,8 @@ function rkbuild_mkbts() {
 }
 
 function rkbuild_build() {
-    _rkbuild_check_file_exists "$CONFIG_FILE"
     _check_build_envsetup || return 1
+    _rkbuild_check_file_exists "$CONFIG_FILE"
     _rkbuild_log_warn "Starting rkbuild_build..."
     if [[ $# -eq 0 ]]; then
         _rkbuild_log_warn "请选择要编译的组件(用空格分隔，支持多选):"
