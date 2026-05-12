@@ -150,7 +150,9 @@ function _rkbuild_run_in_vnd() {
         HOME="$RKBUILD_HOME" USER="$RKBUILD_USER" LOGNAME="$RKBUILD_LOGNAME" \
         TERM="$RKBUILD_TERM" SHELL="$RKBUILD_SHELL" \
         RKBUILD_JQ="$RKBUILD_JQ" \
+        MAKEFLAGS="-j$(_rkbuild_load_config build_thread)" \
         CONFIG_FILE="$CONFIG_FILE" \
+        BUILD_NUMBER="$BUILD_NUMBER" \
         bash --login -c "
 set +v
 set +x
@@ -434,11 +436,6 @@ function rkbuild_setup() {
     fi
 
     if [[ -z "$build_number" ]]; then
-        printf "需要指定build number? (回车自动生成, 或直接输入需要的build number): "
-        read -e build_number
-    fi
-
-    if [ -z "$build_number" ]; then
         build_number=$(date +"%Y%m")
     fi
 

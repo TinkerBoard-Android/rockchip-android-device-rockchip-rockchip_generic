@@ -134,3 +134,7 @@ TARGET_LMKD_STATS_LOG := true
 #  $(TARGET_COPY_OUT_PRODUCT)/ \
 
 #$(call require-artifacts-in-path, $(_my_paths), $(_my_allowed_list))
+
+
+# Include ASUS common apps (prebuilts)
+-include device/asus/common/device.mk
