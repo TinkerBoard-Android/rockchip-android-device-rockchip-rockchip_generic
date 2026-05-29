@@ -75,3 +75,6 @@ PRODUCT_FULL_TREBLE_OVERRIDE := true
 SYSTEM_CONPONENT_SEPOLICY_DIR ?= device/rockchip/sys_sepolicy
 #SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS := $(SYSTEM_CONPONENT_SEPOLICY_DIR)/system_ext/public
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS :=  $(SYSTEM_CONPONENT_SEPOLICY_DIR)/system_ext/private
+
+# Create /dtoverlay mount point for dtoverlay partition
+BOARD_ROOT_EXTRA_FOLDERS += dtoverlay
