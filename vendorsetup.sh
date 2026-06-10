@@ -172,6 +172,7 @@ _rkbuild_export_grf_env() {
     local super_partition_size=$(_rkbuild_load_config "super_partition_size")
     local build_with_google_market=$(_rkbuild_load_config "build_with_google_market")
     local build_with_google_gms_express=$(_rkbuild_load_config "build_with_google_gms_express")
+    local vendor_product=$(_rkbuild_load_config "vendor_product")
 
     cat <<EOF
 export BUILD_NUMBER=$build_number
@@ -185,6 +186,7 @@ export BOARD_SUPER_PARTITION_SIZE_OVERRIDE=$super_partition_size
 export BUILD_WITH_GOOGLE_MARKET_OVERRIDE=$build_with_google_market
 export BUILD_WITH_GOOGLE_GMS_EXPRESS_OVERRIDE=$build_with_google_gms_express
 export BOARD_ROCKCHIP_VEHICLE=false
+export PRODUCT_ASUS_NAME=$vendor_product
 EOF
 }
 
