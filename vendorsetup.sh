@@ -810,7 +810,6 @@ EOF
         source build/envsetup.sh
         lunch $vendor_lunch
         $(_rkbuild_export_grf_env)
-        export BUILD_BROKEN_DISABLE_BAZEL=true
         ./build.sh -CKAd $kernel_dts -J"$build_thread"
         if [ $? -ne 0 ]; then
             echo "Build vendor failed!"
