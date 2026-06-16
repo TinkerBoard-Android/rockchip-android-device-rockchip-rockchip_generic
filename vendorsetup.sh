@@ -594,6 +594,7 @@ function rkbuild_mkupdate() {
     local IMAGE_PATCHS=$(_rkbuild_load_config "image_patchs")
     local PACK_TOOL_DIR=RKTools/linux/Linux_Pack_Firmware
     local Android_VENDOR_SDK=$(_rkbuild_load_config "Android_VENDOR_SDK")
+    local Android_SYSTEM_SDK=$(_rkbuild_load_config "Android_SYSTEM_SDK")
     local vendor_lunch=$(_rkbuild_load_config "vendor_lunch")
     local vendor_product=$(_rkbuild_load_config "vendor_product")
     local kernel_dts=$(_rkbuild_load_config "kernel_dts")
@@ -618,6 +619,18 @@ function rkbuild_mkupdate() {
         _rkbuild_log_warn "super_empty.img not found. Extracting all .img files."
         unzip -o "$fb_zip_file" "*.img" -d $IMAGES_DIR
     fi
+
+    # Copy GRF images from SSI out that are not included in merged fastboot zip
+    local _sdk_root; _sdk_root="$(dirname "$(dirname "$IMAGES_DIR")")";
+    local ssi_out="${_sdk_root}/out/target/product/${system_product}"
+    for img in init_boot.img vendor_boot.img vendor_boot-debug.img; do
+        if [[ -f "$ssi_out/$img" ]]; then
+            _rkbuild_log_info "Copying $img from SSI out"
+            cp -af "$ssi_out/$img" "$IMAGES_DIR/"
+        else
+            _rkbuild_log_warn "Missing $img in SSI out: $ssi_out/$img"
+        fi
+    done
 
     _rkbuild_create_dir $PACK_TOOL_DIR/rockdev/Image/
     cp -af $IMAGES_DIR/* $PACK_TOOL_DIR/rockdev/Image/
