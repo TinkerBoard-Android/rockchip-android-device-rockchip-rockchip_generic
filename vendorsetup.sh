@@ -593,6 +593,7 @@ function rkbuild_mkupdate() {
     local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
     local IMAGE_PATCHS=$(_rkbuild_load_config "image_patchs")
     local PACK_TOOL_DIR=RKTools/linux/Linux_Pack_Firmware
+    local PROGRAM_IMAGE_TOOLS=RKTools/linux/programming_image_tool/programmer_image_tool_v1.2_linux
     local Android_VENDOR_SDK=$(_rkbuild_load_config "Android_VENDOR_SDK")
     local Android_SYSTEM_SDK=$(_rkbuild_load_config "Android_SYSTEM_SDK")
     local vendor_lunch=$(_rkbuild_load_config "vendor_lunch")
@@ -635,7 +636,12 @@ function rkbuild_mkupdate() {
     _rkbuild_create_dir $PACK_TOOL_DIR/rockdev/Image/
     cp -af $IMAGES_DIR/* $PACK_TOOL_DIR/rockdev/Image/
     cd $PACK_TOOL_DIR/rockdev && ./mkupdate.sh $platform_soc Image && cd -
+    cp -f $PACK_TOOL_DIR/rockdev/update.img $PROGRAM_IMAGE_TOOLS/
     mv -f $PACK_TOOL_DIR/rockdev/update.img $IMAGES_DIR/
+    echo "Create mmc full image..."
+    cd $PROGRAM_IMAGE_TOOLS && ./programmer_image_tool -i update.img -t emmc && cd -
+    mv -f $PROGRAM_IMAGE_TOOLS/out_image.img $IMAGES_DIR/mmc-raw.img
+    rm -f $PROGRAM_IMAGE_TOOLS/update.img
     rm -rf $PACK_TOOL_DIR/rockdev/Image
 
     if [ $IMAGE_PATCHS -ne 0 ]; then
