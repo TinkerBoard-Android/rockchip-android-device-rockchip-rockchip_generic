@@ -132,6 +132,10 @@ function rkbuild_usage() {
     echo "    - ssi: Build the system SDK"
     echo "    - vendor: Build the GRF SDK"
     echo "    - all: Build the uboot & kernel & ssi & vendor, then pack the images to update.img"
+    echo "- mkbts"
+    echo "    Package BTS images into a zip"
+    echo "- mkrelease"
+    echo "    Package release zip with sha256 checksum (STUB_PATH/IMAGE/{RELEASE_NAME}.zip)"
     echo "- help"
     echo ""
 }
@@ -702,6 +706,48 @@ function rkbuild_mkbts() {
     popd > /dev/null
 }
 
+function rkbuild_mkrelease() {
+    local IMAGES_DIR=$(_rkbuild_load_config "images_dir")
+    local vendor_product=$(_rkbuild_load_config "vendor_product")
+    local build_number=$(_rkbuild_load_config "build_number")
+    local Android_SYSTEM_SDK=$(_rkbuild_load_config "Android_SYSTEM_SDK")
+    local system_product=$(_rkbuild_load_config "system_product")
+
+    if [[ -z "$IMAGES_DIR" || ! -d "$IMAGES_DIR" ]]; then
+        _rkbuild_log_error "Image directory not found or not set: $IMAGES_DIR"
+        return 1
+    fi
+
+    local build_date=$(date +"%Y%m%d")
+    local RELEASE_NAME="${vendor_product}-Android16$([[ -n "$build_number" && ! "$build_number" =~ ^[0-9]{6}$ ]] && echo "-v${build_number}")-${build_date}"
+    local STUB_PATH="$(dirname "$(dirname "$IMAGES_DIR")")/IMAGE/$RELEASE_NAME"
+
+    _rkbuild_log_warn "Creating release: $RELEASE_NAME"
+    _rkbuild_log_warn "STUB_PATH: $STUB_PATH"
+
+    # Create stub directories
+    mkdir -p "$STUB_PATH"
+    mkdir -p "$STUB_PATH/IMAGES"
+
+    # Copy all images to STUB_PATH/IMAGES/
+    find "$IMAGES_DIR" -maxdepth 1 -type f ! -name "*${system_product}*" -exec cp -af {} "$STUB_PATH/IMAGES/" \;
+
+    # Rename mmc-raw.img to RELEASE_NAME.img and zip it
+    if [[ -f "$STUB_PATH/IMAGES/mmc-raw.img" ]]; then
+        mv "$STUB_PATH/IMAGES/mmc-raw.img" "$STUB_PATH/${RELEASE_NAME}.img"
+        pushd "$STUB_PATH" > /dev/null
+        zip -r "${RELEASE_NAME}.zip" "${RELEASE_NAME}.img"
+        sha256sum "${RELEASE_NAME}.zip" > "${RELEASE_NAME}.zip.sha256sum"
+        rm "${RELEASE_NAME}.img"
+        popd > /dev/null
+        _rkbuild_log_info "✅ Release packaged at: ${STUB_PATH}/${RELEASE_NAME}.zip"
+        _rkbuild_log_info "✅ SHA256: ${STUB_PATH}/${RELEASE_NAME}.zip.sha256sum"
+    else
+        _rkbuild_log_error "❌ mmc-raw.img not found in $IMAGES_DIR, please run rkbuild mkupdate first"
+        return 1
+    fi
+}
+
 function rkbuild_build() {
     _check_build_envsetup || return 1
     _rkbuild_check_file_exists "$CONFIG_FILE"
@@ -943,6 +989,9 @@ function rkbuild() {
             ;;
         mkbts)
             rkbuild_mkbts
+            ;;
+        mkrelease)
+            rkbuild_mkrelease
             ;;
         help|*)
             rkbuild_usage
